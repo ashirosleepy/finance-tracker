@@ -7,6 +7,8 @@ export default function Settings() {
   const [categories, setCategories] = useState([])
   const [newCat, setNewCat] = useState({ name: '', kind: 'expense' })
   const [status, setStatus] = useState('')
+  const [backupRange, setBackupRange] = useState('all')
+  const [backupPeriod, setBackupPeriod] = useState('')
   const fileInputRef = useRef()
 
   async function load() { setCategories(await getCategories()) }
@@ -20,21 +22,49 @@ export default function Settings() {
     await load()
   }
 
+  function getBackupFilters() {
+    if (backupRange === 'all' || !backupPeriod) return {}
+
+    if (backupRange === 'month') {
+      const [year, month] = backupPeriod.split('-').map(Number)
+      const lastDay = new Date(year, month, 0).getDate()
+      return { fromDate: `${backupPeriod}-01`, toDate: `${backupPeriod}-${String(lastDay).padStart(2, '0')}` }
+    }
+
+    const [yearPart, weekPart] = backupPeriod.split('-W').map(Number)
+    const firstDayOfYear = new Date(yearPart, 0, 1)
+    const dayOfWeek = firstDayOfYear.getDay() || 7
+    const firstMonday = new Date(yearPart, 0, 1 + (dayOfWeek <= 4 ? 1 - dayOfWeek : 8 - dayOfWeek))
+    const start = new Date(firstMonday)
+    start.setDate(firstMonday.getDate() + (weekPart - 1) * 7)
+    const end = new Date(start)
+    end.setDate(start.getDate() + 6)
+    const toLocalDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    return { fromDate: toLocalDate(start), toDate: toLocalDate(end) }
+  }
+
+  function backupLabel() {
+    if (backupRange === 'month') return backupPeriod.replace('-', '')
+    if (backupRange === 'week') return backupPeriod.replace('-', '')
+    return 'all'
+  }
+
   async function handleExportJSON() {
-    const [transactions, accounts] = await Promise.all([getTransactions(), getAccounts()])
+    const filters = getBackupFilters()
+    const [transactions, accounts] = await Promise.all([getTransactions(filters), getAccounts()])
     const payload = { exported_at: new Date().toISOString(), accounts, categories, transactions }
     downloadFile(`finance-export-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json')
   }
 
   async function handleExportCSV() {
-    const transactions = await getTransactions()
+    const transactions = await getTransactions(getBackupFilters())
     const header = ['occurred_at', 'type', 'amount', 'category', 'from_account', 'to_account', 'description', 'note']
     const rows = transactions.map((t) => [
       t.occurred_at, t.type, t.amount, t.category?.name || '', t.from_account?.name || '', t.to_account?.name || '',
       (t.description || '').replace(/,/g, ';'), (t.note || '').replace(/,/g, ';'),
     ])
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n')
-    downloadFile(`transactions-${Date.now()}.csv`, csv, 'text/csv')
+    downloadFile(`transactions-${backupLabel()}-${Date.now()}.csv`, csv, 'text/csv')
   }
 
   function downloadFile(filename, content, mime) {
@@ -147,9 +177,31 @@ export default function Settings() {
 
       <div className="card">
         <h2 className="font-medium mb-3">Sao lưu &amp; dữ liệu</h2>
+        <div className="flex flex-wrap items-end gap-3 mb-3">
+          <label className="text-sm">
+            <span className="block text-slate-500 mb-1">Phạm vi giao dịch</span>
+            <select className="input" value={backupRange} onChange={(e) => { setBackupRange(e.target.value); setBackupPeriod('') }}>
+              <option value="all">Tất cả thời gian</option>
+              <option value="month">Theo tháng</option>
+              <option value="week">Theo tuần</option>
+            </select>
+          </label>
+          {backupRange === 'month' && (
+            <label className="text-sm">
+              <span className="block text-slate-500 mb-1">Chọn tháng</span>
+              <input className="input" type="month" value={backupPeriod} onChange={(e) => setBackupPeriod(e.target.value)} />
+            </label>
+          )}
+          {backupRange === 'week' && (
+            <label className="text-sm">
+              <span className="block text-slate-500 mb-1">Chọn tuần</span>
+              <input className="input" type="week" value={backupPeriod} onChange={(e) => setBackupPeriod(e.target.value)} />
+            </label>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2 mb-3">
-          <button className="btn-secondary" onClick={handleExportJSON}>Export JSON</button>
-          <button className="btn-secondary" onClick={handleExportCSV}>Export CSV (giao dịch)</button>
+          <button className="btn-secondary" disabled={backupRange !== 'all' && !backupPeriod} onClick={handleExportJSON}>Export JSON</button>
+          <button className="btn-secondary" disabled={backupRange !== 'all' && !backupPeriod} onClick={handleExportCSV}>Export CSV (giao dịch)</button>
           <button className="btn-secondary" onClick={() => fileInputRef.current.click()}>Import JSON</button>
           <input ref={fileInputRef} type="file" accept="application/json" hidden onChange={handleImportJSON} />
         </div>
