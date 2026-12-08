@@ -98,7 +98,7 @@ export default function Dashboard() {
           <StatCard label="Dư nợ thẻ tín dụng" value={formatVND(liabilities.creditCardDebt)} tone="negative" />
           {bnplBalances.length > 0 && (
             <>
-              <StatCard label="Dư nợ Shopee trả sau" value={formatVND(liabilities.bnplDebt)} tone="negative" />
+              <StatCard label="Dư nợ trả sau" value={formatVND(liabilities.bnplDebt)} tone="negative" />
               <StatCard label="Hạn mức trả sau đã dùng" value={`${bnplTotals.pct.toFixed(0)}%`} tone={bnplTotals.pct >= 80 ? 'negative' : 'neutral'} />
             </>
           )}

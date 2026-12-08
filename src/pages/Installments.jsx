@@ -2,19 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getInstallmentPlans, getInstallmentPayments, deleteInstallmentPlan } from '../lib/queries'
 import { installmentStatus, installmentsDueInMonth, localISO } from '../lib/calculations'
 import { billForDueDate, SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
-import { formatVND, formatDate } from '../lib/formatters'
-
-const INSTALLMENT_STATUS_LABELS = {
-  paid: 'Đã thanh toán',
-  overdue: 'Quá hạn',
-  soon: 'Sắp đến hạn',
-  upcoming: 'Chưa đến hạn',
-}
-const PLAN_STATUS_LABELS = {
-  active: 'Đang trả',
-  overdue: 'Có kỳ quá hạn',
-  completed: 'Đã tất toán',
-}
+import { formatVND, formatDate, INSTALLMENT_STATUS_LABELS, PLAN_STATUS_LABELS } from '../lib/formatters'
 
 const STATUS_STYLE = {
   paid: 'text-brand-600 bg-brand-50 dark:text-brand-400 dark:bg-brand-500/10',
@@ -68,7 +56,7 @@ export default function Installments() {
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">Trả góp</h1>
       <p className="text-sm text-slate-400">
-        Tạo khoản trả góp mới ở trang "Giao dịch": chọn loại "Mua bằng Shopee trả sau" rồi bật "Trả góp theo tháng".
+        Tạo khoản trả góp mới ở trang "Giao dịch": chọn loại "Mua trả sau" rồi bật "Trả góp theo tháng".
         Mỗi kỳ trả góp nằm trong hóa đơn tháng tương ứng và được thanh toán cùng hóa đơn đó.
       </p>
 
@@ -147,7 +135,7 @@ export default function Installments() {
                       )
                     })}
                     <div className="text-xs text-slate-400 pt-1">
-                      Muốn trả kỳ nào, hãy thanh toán hóa đơn tháng chứa kỳ đó ở trang "Shopee trả sau".
+                      Muốn trả kỳ nào, hãy thanh toán hóa đơn tháng chứa kỳ đó ở trang "Trả sau".
                     </div>
                   </div>
                 )}

@@ -445,7 +445,7 @@ export async function payBill({ userId, account, bill, accountId }) {
   const { data: tx, error: txErr } = await supabase.from('transactions').insert({
     user_id: userId, type: 'bnpl_payment', amount: bill.payable,
     from_account_id: accountId, bnpl_account_id: account.bnpl_id,
-    description: `Thanh toán hóa đơn Shopee trả sau tháng ${bill.month}/${bill.year}`,
+    description: `Thanh toán hóa đơn trả sau tháng ${bill.month}/${bill.year}`,
   }).select().single()
   if (txErr) throw txErr
 

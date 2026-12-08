@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { getDebtBalances, createDebt, updateDebt, deleteDebt, recordDebtPayment, getAccounts } from '../lib/queries'
+import { getDebtBalances, createDebt, updateDebt, deleteDebt, recordDebtPayment, getAccounts, createTransaction } from '../lib/queries'
 import { formatVND, formatDate, DEBT_STATUS_LABELS } from '../lib/formatters'
 
 const emptyForm = { direction: 'owed_to_me', person_name: '', principal_amount: '', due_date: '', note: '' }
@@ -52,7 +52,7 @@ export default function Debts() {
       const tx = { user_id: user.id, type: form.direction === 'owed_to_me' ? 'debt_lend' : 'debt_borrow', amount: debt.principal_amount, debt_id: debt.id, description: form.direction === 'owed_to_me' ? `Cho ${debt.person_name} mượn` : `Vay từ ${debt.person_name}` }
       if (form.direction === 'owed_to_me') tx.from_account_id = payAccount
       else tx.to_account_id = payAccount
-      const { createTransaction } = await import('../lib/queries')
+      // createTransaction imported statically at top of file
       await createTransaction(tx)
     }
     setForm(emptyForm); setPayAccount(''); setShowForm(false)

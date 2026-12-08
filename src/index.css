@@ -3,48 +3,67 @@
 @tailwind utilities;
 
 html {
-  /* Extra baseline bump on top of the Tailwind fontSize scale, purely for
-     mobile screens where "chữ to hơn" matters most. Desktop stays as the
-     tailwind.config.js scale defines it. */
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-150;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  @apply bg-slate-50/80 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-150;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .card {
-  @apply bg-white rounded-2xl shadow-sm border border-slate-100 p-4 sm:p-5
-         dark:bg-slate-900 dark:border-slate-800 dark:shadow-none;
+  @apply bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5
+         shadow-[0_1px_3px_rgba(15,23,42,0.04),0_6px_16px_rgba(15,23,42,0.03)]
+         dark:bg-slate-900/95 dark:border-slate-800/90 dark:shadow-[0_1px_3px_rgba(0,0,0,0.25)]
+         transition-shadow duration-200;
 }
 
 /* Bigger tap targets on touch devices (44px+ recommended minimum). */
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors min-h-[44px];
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium
+         transition-all duration-150 min-h-[44px] active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none;
 }
 .btn-primary {
-  @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-700
-         dark:bg-brand-500 dark:hover:bg-brand-600;
+  @apply btn bg-gradient-to-b from-brand-500 to-brand-600 text-white
+         shadow-sm shadow-brand-600/20 hover:from-brand-600 hover:to-brand-700
+         dark:from-brand-500 dark:to-brand-600 dark:hover:from-brand-600 dark:hover:to-brand-700;
 }
 .btn-secondary {
-  @apply btn bg-slate-100 text-slate-700 hover:bg-slate-200 active:bg-slate-200
-         dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:active:bg-slate-700;
+  @apply btn bg-slate-100 text-slate-700 hover:bg-slate-200/80 active:bg-slate-200
+         dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:active:bg-slate-700;
 }
 .btn-danger {
   @apply btn bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-100
-         dark:bg-red-950 dark:text-red-400 dark:hover:bg-red-900;
+         dark:bg-red-950/80 dark:text-red-400 dark:hover:bg-red-900/70;
 }
 .btn-icon {
-  @apply inline-flex items-center justify-center rounded-lg p-2 min-h-[40px] min-w-[40px] transition-colors
+  @apply inline-flex items-center justify-center rounded-xl p-2 min-h-[40px] min-w-[40px] transition-colors
          text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800;
 }
 
 .input {
-  @apply w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500
-         dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:ring-brand-500/70;
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base
+         hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500
+         dark:bg-slate-900 dark:border-slate-700/90 dark:text-slate-100 dark:placeholder-slate-500
+         dark:hover:border-slate-600 dark:focus:ring-brand-500/40 dark:focus:border-brand-500
+         transition-colors duration-150;
 }
 
 .label {
-  @apply block text-sm font-medium text-slate-500 mb-1 dark:text-slate-400;
+  @apply block text-sm font-medium text-slate-600 mb-1.5 dark:text-slate-400;
+}
+
+/* Subtle horizontal scrollbar for mobile nav / tables */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

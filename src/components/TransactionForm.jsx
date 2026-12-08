@@ -11,8 +11,8 @@ const TYPE_GROUPS = [
   { value: 'credit_card_payment', label: TRANSACTION_TYPE_LABELS.credit_card_payment },
   { value: 'debt_lend', label: TRANSACTION_TYPE_LABELS.debt_lend },
   { value: 'debt_borrow', label: TRANSACTION_TYPE_LABELS.debt_borrow },
-  { value: 'bnpl_charge', label: TRANSACTION_TYPE_LABELS.bnpl_charge || 'Mua bằng Shopee trả sau' },
-  { value: 'bnpl_payment', label: TRANSACTION_TYPE_LABELS.bnpl_payment || 'Trả nợ Shopee trả sau' },
+  { value: 'bnpl_charge', label: TRANSACTION_TYPE_LABELS.bnpl_charge || 'Mua trả sau' },
+  { value: 'bnpl_payment', label: TRANSACTION_TYPE_LABELS.bnpl_payment || 'Trả nợ trả sau' },
 ]
 
 // Which fields are relevant per type — drives which inputs are shown.
@@ -291,7 +291,7 @@ export default function TransactionForm({ accounts, categories, creditCards, deb
 
         {fields.includes('bnplAccount') && (
           <div>
-            <label className="label">Tài khoản Shopee trả sau</label>
+            <label className="label">Tài khoản trả sau</label>
             <select className="input" required value={form.bnpl_account_id}
               onChange={(e) => update({ bnpl_account_id: e.target.value })}>
               <option value="">-- Chọn hạn mức --</option>
@@ -299,7 +299,7 @@ export default function TransactionForm({ accounts, categories, creditCards, deb
                 <option key={b.bnpl_id} value={b.bnpl_id}>{b.name} (khả dụng {formatVND(b.available_balance)})</option>
               ))}
             </select>
-            <p className="text-sm text-slate-400 mt-1">Chưa có? Tạo trước ở trang "Shopee trả sau".</p>
+            <p className="text-sm text-slate-400 mt-1">Chưa có? Tạo trước ở trang "Trả sau".</p>
           </div>
         )}
 

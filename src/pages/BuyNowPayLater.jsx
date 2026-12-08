@@ -6,7 +6,7 @@ import { SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
 import { formatVND } from '../lib/formatters'
 import BnplBills from './BnplBills'
 
-const emptyForm = { name: 'Shopee trả sau', credit_limit: '', note: '' }
+const emptyForm = { name: 'Trả sau', credit_limit: '', note: '' }
 const WARN_PCT = 80
 
 export default function BuyNowPayLater() {
@@ -45,12 +45,12 @@ export default function BuyNowPayLater() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Shopee trả sau</h1>
+        <h1 className="text-xl font-semibold">Trả sau</h1>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Đóng' : '+ Thêm hạn mức'}</button>
       </div>
 
       <p className="text-sm text-slate-400">
-        Đây là hạn mức tín dụng, không phải tiền trong ví. Ví ShopeePay thật hãy thêm ở trang "Tài khoản" với loại ví điện tử.
+        Đây là hạn mức tín dụng (BNPL), không phải tiền trong ví. Ví điện tử thật hãy thêm ở trang "Tài khoản" với loại ví điện tử.
       </p>
       <p className="text-sm text-slate-400">
         Mỗi tháng một hóa đơn: chốt ngày {SHOPEE_STATEMENT_DAY}, hạn trả ngày {SHOPEE_DUE_DAY} tháng sau, thanh toán cả hóa đơn một lần
