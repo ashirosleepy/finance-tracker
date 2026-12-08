@@ -5,33 +5,44 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // Quicksand / Nunito both support Vietnamese diacritics.
-        display: ['Quicksand', 'Nunito', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['Nunito', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        // VT323 = font pixel/bitmap, có đủ dấu tiếng Việt.
+        display: ['VT323', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+        sans: ['VT323', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+      },
+      // Pixel-art: không bo góc ở bất kỳ đâu (rounded-* đều thành góc vuông).
+      borderRadius: {
+        none: '0',
+        sm: '0',
+        DEFAULT: '0',
+        md: '0',
+        lg: '0',
+        xl: '0',
+        '2xl': '0',
+        '3xl': '0',
+        full: '0',
       },
       colors: {
-        // Rose-crimson (kính đỏ hồng + váy caro) — main UI accent (buttons, nav, focus rings).
-        // Cố ý hơi ngả hồng để không bị nhầm với màu "âm / chi" (red-500).
+        // Đỏ san hô (khung cửa sổ) — màu chính của nút, nav, viền, focus.
         brand: {
-          50: '#fff1f5',
-          100: '#ffdfe8',
-          200: '#ffbfd2',
-          300: '#ff8fb0',
-          400: '#f85d8a',
-          500: '#e63b6f',
-          600: '#c82458',
-          700: '#9e1745',
+          50: '#fff0f1',
+          100: '#ffd9dc',
+          200: '#ffb8bd',
+          300: '#fb949b',
+          400: '#f2707a',
+          500: '#e0525e',
+          600: '#c93a47',
+          700: '#9e2634',
         },
-        // Magenta-pink (màu mắt) — decorative accents, gradients.
+        // Hồng đào — màu phụ cho nền ô, gradient, điểm nhấn.
         sakura: {
-          50: '#fff4fa',
-          100: '#ffe0f0',
-          200: '#ffc2e0',
-          300: '#ff94c8',
-          400: '#f566ae',
-          500: '#e03a94',
+          50: '#fff4f5',
+          100: '#ffe3e5',
+          200: '#ffc8cc',
+          300: '#ffabb1',
+          400: '#f58d95',
+          500: '#e8666f',
         },
-        // Mint — "positive" (income, paid) so it never gets confused with red.
+        // Mint — "dương" (thu nhập, đã trả) để không lẫn với màu đỏ.
         mint: {
           50: '#effdf8',
           100: '#d3f9ec',
@@ -39,38 +50,39 @@ export default {
           500: '#22bf92',
           600: '#12a07a',
         },
-        // Silver-white (tóc) → near-black (áo) neutrals replace Tailwind's cool grey everywhere.
+        // Xám than ấm (thanh tiêu đề đen) thay cho xám lạnh mặc định.
         slate: {
-          50: '#faf7f9',
-          100: '#f4eef2',
-          200: '#e8dfe5',
-          300: '#d3c7cf',
-          400: '#948894',
-          500: '#716675',
-          600: '#574d5b',
-          700: '#3e3642',
-          800: '#2a232d',
-          900: '#1a151d',
-          950: '#100c13',
+          50: '#fff8f8',
+          100: '#fdeeee',
+          200: '#f3dcdd',
+          300: '#dcc4c6',
+          400: '#a08c90',
+          500: '#7a666b',
+          600: '#5a4a4f',
+          700: '#433d40',
+          800: '#343034',
+          900: '#262326',
+          950: '#171517',
         },
       },
+      // Bóng cứng kiểu pixel (không blur).
       boxShadow: {
-        kawaii: '0 2px 0 rgba(230,59,111,0.10), 0 10px 28px -8px rgba(40,20,40,0.28)',
-        glow: '0 0 0 3px rgba(248,93,138,0.25), 0 8px 24px -6px rgba(230,59,111,0.40)',
+        kawaii: '4px 4px 0 rgba(158,38,52,0.35)',
+        glow: '4px 4px 0 #9e2634',
       },
       keyframes: {
         'petal-fall': {
-          '0%': { transform: 'translate3d(0,-10vh,0) rotate(0deg)', opacity: '0' },
-          '10%': { opacity: '0.9' },
-          '100%': { transform: 'translate3d(var(--drift,60px),110vh,0) rotate(540deg)', opacity: '0' },
+          '0%': { transform: 'translate3d(0,-10vh,0)', opacity: '0' },
+          '10%': { opacity: '1' },
+          '100%': { transform: 'translate3d(var(--drift,60px),110vh,0)', opacity: '0' },
         },
         float: {
           '0%,100%': { transform: 'translateY(0)' },
-          '50%': { transform: 'translateY(-5px)' },
+          '50%': { transform: 'translateY(-4px)' },
         },
         twinkle: {
-          '0%,100%': { opacity: '0.25', transform: 'scale(0.8)' },
-          '50%': { opacity: '1', transform: 'scale(1.15)' },
+          '0%,100%': { opacity: '0.3' },
+          '50%': { opacity: '1' },
         },
         blink: {
           '0%,92%,100%': { transform: 'scaleY(1)' },
@@ -78,22 +90,20 @@ export default {
         },
       },
       animation: {
-        'petal-fall': 'petal-fall 14s linear infinite',
-        float: 'float 3.2s ease-in-out infinite',
-        twinkle: 'twinkle 2.4s ease-in-out infinite',
+        'petal-fall': 'petal-fall 14s steps(56) infinite',
+        float: 'float 1.6s steps(2) infinite',
+        twinkle: 'twinkle 1.6s steps(2) infinite',
         blink: 'blink 4.5s infinite',
       },
-      // Bumped one notch up from Tailwind's defaults so the whole app reads
-      // larger — every existing text-xs / text-sm / text-base / ... class
-      // in components picks this up automatically, on mobile and desktop.
+      // VT323 nhỏ hơn font thường nên nâng cỡ chữ lên ~1.2 lần để dễ đọc.
       fontSize: {
-        xs: ['0.8125rem', { lineHeight: '1.25rem' }],   // 13px (was 12px)
-        sm: ['0.9375rem', { lineHeight: '1.5rem' }],     // 15px (was 14px)
-        base: ['1.0625rem', { lineHeight: '1.6rem' }],   // 17px (was 16px)
-        lg: ['1.1875rem', { lineHeight: '1.75rem' }],    // 19px (was 18px)
-        xl: ['1.375rem', { lineHeight: '1.85rem' }],     // 22px (was 20px)
-        '2xl': ['1.625rem', { lineHeight: '2.05rem' }],  // 26px (was 24px)
-        '3xl': ['2rem', { lineHeight: '2.3rem' }],       // 32px (was 30px)
+        xs: ['0.9375rem', { lineHeight: '1.15rem' }],   // 15px
+        sm: ['1.0625rem', { lineHeight: '1.3rem' }],    // 17px
+        base: ['1.25rem', { lineHeight: '1.5rem' }],    // 20px
+        lg: ['1.4rem', { lineHeight: '1.7rem' }],       // 22px
+        xl: ['1.65rem', { lineHeight: '1.9rem' }],      // 26px
+        '2xl': ['2.1rem', { lineHeight: '2.3rem' }],    // 34px
+        '3xl': ['2.6rem', { lineHeight: '2.8rem' }],    // 42px
       },
     },
   },
