@@ -69,16 +69,16 @@ export default function Dashboard() {
   const soonInstallments = installments.filter((p) => installmentStatus(p) === 'soon')
   const limitWarnings = bnplBalances.filter((b) => b.credit_limit > 0 && b.used_balance / b.credit_limit >= 0.8)
 
-  if (loading) return <div className="text-slate-400">Đang tải dữ liệu...</div>
+  if (loading) return <div className="text-brand-400 font-bold animate-pulse text-center py-16">Đang tải dữ liệu... (๑•̀ㅂ•́)و✧</div>
 
   return (
     <div className="space-y-8">
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-xl font-semibold">Tổng quan</h1>
+          <h1 className="page-title">Tổng quan ✧</h1>
           <button
             type="button"
-            className="text-xs text-slate-400 hover:text-slate-600"
+            className="text-xs font-bold text-brand-500 bg-brand-50 hover:bg-brand-100 dark:bg-slate-800 dark:text-brand-300 rounded-full px-3 py-1.5 transition-colors"
             onClick={() => setShowSensitive((v) => !v)}
           >
             {showSensitive ? 'Ẩn số liệu' : 'Hiện số liệu'}
@@ -107,7 +107,7 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold text-slate-500 mb-3">Chi tiết tài sản</h2>
+        <h2 className="section-title">Chi tiết tài sản</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Object.entries(ACCOUNT_TYPE_LABELS).map(([key, label]) => (
             <StatCard
@@ -120,29 +120,29 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold text-slate-500 mb-3">Thu / chi theo mốc thời gian</h2>
+        <h2 className="section-title">Thu / chi theo mốc thời gian</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="card">
-            <div className="text-sm text-slate-500 mb-2">Tuần này</div>
-            <div className="text-brand-600 font-medium">+{formatVND(weekIncome)}</div>
-            <div className="text-red-600 font-medium">-{formatVND(weekExpense)}</div>
+            <div className="text-sm font-bold text-brand-600 dark:text-brand-300 mb-2">🌸 Tuần này</div>
+            <div className="text-mint-600 dark:text-mint-400 font-bold tabular-nums">+{formatVND(weekIncome)}</div>
+            <div className="text-red-500 dark:text-red-400 font-bold tabular-nums">-{formatVND(weekExpense)}</div>
           </div>
           <div className="card">
-            <div className="text-sm text-slate-500 mb-2">Tháng này</div>
-            <div className="text-brand-600 font-medium">+{formatVND(monthIncome)}</div>
-            <div className="text-red-600 font-medium">-{formatVND(monthExpense)}</div>
+            <div className="text-sm font-bold text-brand-600 dark:text-brand-300 mb-2">🌙 Tháng này</div>
+            <div className="text-mint-600 dark:text-mint-400 font-bold tabular-nums">+{formatVND(monthIncome)}</div>
+            <div className="text-red-500 dark:text-red-400 font-bold tabular-nums">-{formatVND(monthExpense)}</div>
           </div>
           <div className="card">
-            <div className="text-sm text-slate-500 mb-2">Năm nay</div>
-            <div className="text-brand-600 font-medium">+{formatVND(yearIncome)}</div>
-            <div className="text-red-600 font-medium">-{formatVND(yearExpense)}</div>
+            <div className="text-sm font-bold text-brand-600 dark:text-brand-300 mb-2">⭐ Năm nay</div>
+            <div className="text-mint-600 dark:text-mint-400 font-bold tabular-nums">+{formatVND(yearIncome)}</div>
+            <div className="text-red-500 dark:text-red-400 font-bold tabular-nums">-{formatVND(yearExpense)}</div>
           </div>
         </div>
       </div>
 
       {(upcomingRecurring.length > 0 || dueDebts.length > 0 || overdueDebts.length > 0 || overdueInstallments.length > 0 || soonInstallments.length > 0 || limitWarnings.length > 0) && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-500 mb-3">Cảnh báo</h2>
+          <h2 className="section-title">Cảnh báo</h2>
           <div className="card space-y-2">
             {overdueDebts.map((d) => (
               <div key={d.debt_id} className="text-sm text-red-600">

@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ThemeToggle from './ThemeToggle'
+import Mascot from './Mascot'
+import Petals from './Petals'
 
 function NavIcon({ name }) {
   const cls = 'w-[18px] h-[18px] shrink-0'
@@ -50,19 +52,21 @@ export default function Layout() {
   const initial = (user?.email?.[0] || 'U').toUpperCase()
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      <aside className="sticky top-0 z-20 md:h-screen md:w-60 shrink-0 flex flex-col backdrop-blur-md bg-white/90 border-b md:border-b-0 md:border-r border-slate-200/70 dark:bg-slate-900/90 dark:border-slate-800/90">
+    <div className="relative min-h-screen flex flex-col md:flex-row">
+      <Petals />
+      <aside className="sticky top-0 z-20 md:h-screen md:w-64 shrink-0 flex flex-col backdrop-blur-xl bg-white/70 border-b-2 md:border-b-0 md:border-r-2 border-white/80 shadow-kawaii dark:bg-slate-900/75 dark:border-slate-700/60">
+        <div className="plaid-strip" aria-hidden="true" />
         <div className="px-4 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-sm shadow-brand-600/25 text-lg">
-              ₫
+            <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-sakura-100 to-brand-100 dark:from-sakura-500/20 dark:to-brand-500/20 ring-2 ring-white dark:ring-slate-700 shadow-sm flex items-center justify-center animate-float">
+              <Mascot className="w-10 h-10" />
             </span>
             <div>
-              <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight text-base">
-                Tài chính
+              <div className="font-display font-bold leading-tight text-base bg-gradient-to-r from-sakura-500 to-brand-600 bg-clip-text text-transparent">
+                Tài chính ✧
               </div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 leading-tight">
-                Quản lý cá nhân
+                Sổ thu chi của bạn
               </div>
             </div>
           </div>
@@ -75,10 +79,10 @@ export default function Layout() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `whitespace-nowrap px-3 py-2.5 rounded-xl text-sm font-medium min-h-[42px] flex items-center gap-2.5 transition-all duration-150 ${
+                `whitespace-nowrap px-3 py-2.5 rounded-2xl text-sm font-bold min-h-[42px] flex items-center gap-2.5 transition-all duration-150 ${
                   isActive
-                    ? 'bg-brand-50 text-brand-700 shadow-sm shadow-brand-500/10 dark:bg-brand-500/15 dark:text-brand-400'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-slate-100'
+                    ? 'bg-gradient-to-r from-sakura-100 to-brand-100 text-brand-700 shadow-sm shadow-brand-500/15 ring-1 ring-white dark:from-sakura-500/15 dark:to-brand-500/20 dark:text-brand-200 dark:ring-white/5'
+                    : 'text-slate-600 hover:bg-white/70 hover:text-brand-700 hover:translate-x-0.5 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-brand-200'
                 }`
               }
             >
@@ -88,9 +92,9 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="hidden md:block mt-auto p-3.5 border-t border-slate-200/70 dark:border-slate-800/90">
+        <div className="hidden md:block mt-auto p-3.5 border-t-2 border-dashed border-brand-200/60 dark:border-slate-700/70">
           <div className="flex items-center gap-2.5 mb-3 px-1">
-            <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-400 flex items-center justify-center text-xs font-bold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sakura-200 to-brand-200 text-brand-700 dark:from-sakura-500/30 dark:to-brand-500/30 dark:text-brand-100 flex items-center justify-center text-xs font-bold shrink-0">
               {initial}
             </div>
             <div className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.email}</div>
@@ -101,10 +105,10 @@ export default function Layout() {
         </div>
       </aside>
 
-      <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full">
+      <main className="relative z-10 flex-1 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full">
         <Outlet />
         {/* Sign-out stays reachable on mobile since the sidebar footer is hidden there */}
-        <div className="md:hidden mt-8 pt-4 border-t border-slate-200/70 dark:border-slate-800 text-sm text-slate-400">
+        <div className="md:hidden mt-8 pt-4 border-t-2 border-dashed border-brand-200/60 dark:border-slate-800 text-sm text-slate-400">
           <div className="truncate mb-2">{user?.email}</div>
           <button onClick={signOut} className="btn-secondary w-full">
             Đăng xuất

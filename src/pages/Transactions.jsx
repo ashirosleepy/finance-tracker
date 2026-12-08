@@ -175,43 +175,53 @@ export default function Transactions() {
         />
       )}
 
-      <div className="card grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-        <input
-          className="input col-span-2 py-2.5 sm:col-span-1 sm:max-w-xs" placeholder="Tìm theo mô tả..."
-          value={filters.search} onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-        />
-        <select className="input py-2.5 sm:max-w-[165px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
+      <div className="card grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-end sm:gap-2.5">
+        <div className="col-span-2 sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
+          <input
+            className="input py-2.5"
+            placeholder="Tìm theo mô tả..."
+            value={filters.search}
+            onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+          />
+        </div>
+        <select className="input py-2.5 sm:w-[155px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
           <option value="">Tất cả loại</option>
           {Object.entries(TRANSACTION_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select className="input py-2.5 sm:max-w-[165px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
+        <select className="input py-2.5 sm:w-[155px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
           <option value="">Tất cả tài khoản</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
-        <select className="input py-2.5 sm:max-w-[165px]" value={filters.categoryId} onChange={(e) => setFilters((f) => ({ ...f, categoryId: e.target.value }))}>
+        <select className="input col-span-2 py-2.5 sm:col-span-1 sm:w-[155px]" value={filters.categoryId} onChange={(e) => setFilters((f) => ({ ...f, categoryId: e.target.value }))}>
           <option value="">Tất cả danh mục</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <input
-          type="date"
-          aria-label="Từ ngày"
-          title="Từ ngày"
-          className="input py-2.5 sm:max-w-[155px]"
-          value={filters.fromDate}
-          onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
-        />
-        <input
-          type="date"
-          aria-label="Đến ngày"
-          title="Đến ngày"
-          className="input py-2.5 sm:max-w-[155px]"
-          value={filters.toDate}
-          onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
-        />
+        <label className="block sm:w-[150px]">
+          <span className="block text-[11px] font-medium text-slate-400 mb-1 sm:hidden">Từ ngày</span>
+          <input
+            type="date"
+            aria-label="Từ ngày"
+            title="Từ ngày"
+            className="input py-2.5 text-sm"
+            value={filters.fromDate}
+            onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
+          />
+        </label>
+        <label className="block sm:w-[150px]">
+          <span className="block text-[11px] font-medium text-slate-400 mb-1 sm:hidden">Đến ngày</span>
+          <input
+            type="date"
+            aria-label="Đến ngày"
+            title="Đến ngày"
+            className="input py-2.5 text-sm"
+            value={filters.toDate}
+            onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
+          />
+        </label>
         {hasActiveFilters && (
           <button
             onClick={() => setFilters(EMPTY_FILTERS)}
-            className="col-span-2 sm:col-span-1 py-2 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-2"
+            className="col-span-2 sm:col-span-1 py-2 px-2 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-2"
           >
             Xóa lọc
           </button>

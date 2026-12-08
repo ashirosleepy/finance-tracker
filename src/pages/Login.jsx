@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { ensureDefaultCategories } from '../lib/queries'
+import Mascot from '../components/Mascot'
+import Petals from '../components/Petals'
 
 export default function Login() {
   const { user, signInWithPassword, signUp } = useAuth()
@@ -34,15 +36,19 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-brand-50/40 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 px-4">
-      <form onSubmit={handleSubmit} className="card w-full max-w-sm space-y-5 p-6 sm:p-7">
+    <div className="relative min-h-screen flex items-center justify-center px-4 overflow-hidden">
+      <Petals />
+      <span aria-hidden="true" className="absolute top-[12%] left-[12%] text-3xl text-sakura-300 animate-twinkle">♥</span>
+      <span aria-hidden="true" className="absolute top-[22%] right-[14%] text-2xl text-slate-300 animate-twinkle" style={{ animationDelay: '0.8s' }}>✧</span>
+      <span aria-hidden="true" className="absolute bottom-[16%] left-[18%] text-2xl text-brand-300 animate-twinkle" style={{ animationDelay: '1.4s' }}>♥</span>
+      <form onSubmit={handleSubmit} className="card relative z-10 w-full max-w-sm space-y-5 p-6 sm:p-8 mt-10">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center text-2xl font-bold shadow-md shadow-brand-600/25">
-            ₫
+          <div className="-mt-16 mx-auto w-24 h-24 rounded-full bg-white dark:bg-slate-800 ring-4 ring-sakura-200 dark:ring-brand-500/40 shadow-glow flex items-center justify-center animate-float">
+            <Mascot className="w-20 h-20" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight">Quản lý tài chính cá nhân</h1>
+          <h1 className="page-title text-2xl pt-1">Quản lý tài chính cá nhân</h1>
           <p className="text-xs text-slate-400">
-            {mode === 'signin' ? 'Đăng nhập để theo dõi thu chi & tài sản' : 'Tạo tài khoản mới để bắt đầu'}
+            {mode === 'signin' ? 'Okaeri~ Đăng nhập để theo dõi thu chi & tài sản nhé ♡' : 'Tạo tài khoản mới để bắt đầu cuộc phiêu lưu ✧'}
           </p>
         </div>
 
@@ -56,13 +62,13 @@ export default function Login() {
         </div>
 
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 rounded-xl px-3 py-2">
+          <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 rounded-2xl px-3 py-2 border border-red-100 dark:border-red-900/50">
             {error}
           </p>
         )}
 
         <button type="submit" disabled={loading} className="btn-primary w-full">
-          {loading ? 'Đang xử lý...' : mode === 'signin' ? 'Đăng nhập' : 'Đăng ký'}
+          {loading ? 'Đang xử lý... (｡•̀ᴗ-)✧' : mode === 'signin' ? 'Đăng nhập' : 'Đăng ký'}
         </button>
 
         <button

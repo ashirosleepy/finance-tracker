@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="fv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8fb0"/>
+      <stop offset="1" stop-color="#c82458"/>
+    </linearGradient>
+    <linearGradient id="fv-hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d6cddb"/>
+    </linearGradient>
+    <linearGradient id="fv-skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6f3"/>
+      <stop offset="1" stop-color="#ffe4e0"/>
+    </linearGradient>
+    <linearGradient id="fv-lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7f9f"/>
+      <stop offset="1" stop-color="#c8244f"/>
+    </linearGradient>
+    <linearGradient id="fv-eye" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8e1f6a"/>
+      <stop offset="0.6" stop-color="#e0509a"/>
+      <stop offset="1" stop-color="#ff9bd2"/>
+    </linearGradient>
+    <clipPath id="fv-clip"><rect width="100" height="100" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#fv-clip)">
+    <rect width="100" height="100" fill="url(#fv-bg)"/>
+    <g transform="translate(50 52) scale(1.06) translate(-50 -52)">
+      <path d="M20 42 C2 58 3 86 13 97 C20 92 22 74 28 60 Z" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <path d="M80 42 C98 58 97 86 87 97 C80 92 78 74 72 60 Z" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <circle cx="25" cy="23" r="11" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <circle cx="75" cy="23" r="11" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <ellipse cx="50" cy="52" rx="36" ry="34" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <path d="M10 100 C14 90 30 87 50 89 C70 87 86 90 90 100 Z" fill="#17121c"/>
+      <ellipse cx="50" cy="60" rx="30" ry="28" fill="url(#fv-skin)"/>
+      <path d="M36 85 Q50 92 64 85 L64 88.6 Q50 95.6 36 88.6 Z" fill="#17121c"/>
+      <path d="M17 55 C18 28 38 18 50 20 C62 18 82 28 83 55 C77 43 70 39 62 41 C58 34 54 33 50 38 C46 33 42 34 38 41 C30 39 23 43 17 55 Z" fill="url(#fv-hair)" stroke="#bfb4c6" stroke-width="0.8"/>
+      <path d="M46 24 Q50 21.5 54 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M21 20 H46 Q46 33 33.5 33 Q21 33 21 20 Z" fill="url(#fv-lens)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M54 20 H79 Q79 33 66.5 33 Q54 33 54 20 Z" fill="url(#fv-lens)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+      <g fill="#17121c">
+        <path d="M22 33 L11 27 L12 40 Z"/><path d="M22 33 L33 27 L32 40 Z"/><circle cx="22" cy="33" r="2.6"/>
+        <path d="M78 33 L67 27 L68 40 Z"/><path d="M78 33 L89 27 L88 40 Z"/><circle cx="78" cy="33" r="2.6"/>
+      </g>
+      <path d="M66 41 l7 7 M73 41 l-7 7" stroke="#17121c" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="36" cy="62" rx="6.2" ry="7.6" fill="url(#fv-eye)"/>
+      <ellipse cx="64" cy="62" rx="6.2" ry="7.6" fill="url(#fv-eye)"/>
+      <ellipse cx="36" cy="62" rx="2.4" ry="3.6" fill="#5a1238"/>
+      <ellipse cx="64" cy="62" rx="2.4" ry="3.6" fill="#5a1238"/>
+      <circle cx="38.4" cy="58.6" r="2.3" fill="#fff"/>
+      <circle cx="66.4" cy="58.6" r="2.3" fill="#fff"/>
+      <path d="M29.4 58 Q36 52.6 42.4 58" fill="none" stroke="#3a1a30" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M57.4 58 Q64 52.6 70.6 58" fill="none" stroke="#3a1a30" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M68 78 C64.5 75.6 63.5 74 63.5 72.6 A2.4 2.4 0 0 1 68 71.8 A2.4 2.4 0 0 1 72.5 72.6 C72.5 74 71.5 75.6 68 78 Z" fill="#e63b6f"/>
+      <ellipse cx="26" cy="74" rx="5" ry="3" fill="#ff8fb0" opacity="0.6"/>
+      <path d="M45 76.4 Q50 83 55 76.4 Z" fill="#8a1f3c"/>
+    </g>
+  </g>
+</svg>

@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext'
 
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
-  if (loading) return <div className="p-8 text-center text-slate-400">Đang tải...</div>
+  if (loading) return <div className="p-8 text-center font-bold text-brand-400 animate-pulse">Đang tải... ✧</div>
   if (!user) return <Navigate to="/login" replace />
   return children
 }

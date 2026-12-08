@@ -20,8 +20,8 @@ const Settings = lazy(() => import('./pages/Settings'))
 
 function PageFallback() {
   return (
-    <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-      Đang tải...
+    <div className="flex items-center justify-center py-16 text-sm font-bold text-brand-400 animate-pulse">
+      Đang tải... ✧
     </div>
   )
 }

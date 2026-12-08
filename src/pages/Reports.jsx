@@ -8,7 +8,7 @@ import {
 } from '../lib/calculations'
 import { formatVND } from '../lib/formatters'
 
-const COLORS = ['#0f9d78', '#38bdf8', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#84cc16']
+const COLORS = ['#e63b6f', '#22bf92', '#f59e0b', '#8f8490', '#38bdf8', '#e03a94', '#14b8a6', '#574d5b']
 
 function monthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
@@ -153,9 +153,9 @@ export default function Reports() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="card"><div className="text-sm text-slate-500">Tổng thu</div><div className="text-xl font-semibold text-brand-600">{formatVND(income)}</div></div>
+        <div className="card"><div className="text-sm text-slate-500">Tổng thu</div><div className="text-xl font-semibold text-mint-600">{formatVND(income)}</div></div>
         <div className="card"><div className="text-sm text-slate-500">Tổng chi</div><div className="text-xl font-semibold text-red-600">{formatVND(expense)}</div></div>
-        <div className="card"><div className="text-sm text-slate-500">Chênh lệch</div><div className={`text-xl font-semibold ${income - expense >= 0 ? 'text-brand-600' : 'text-red-600'}`}>{formatVND(income - expense)}</div></div>
+        <div className="card"><div className="text-sm text-slate-500">Chênh lệch</div><div className={`text-xl font-semibold ${income - expense >= 0 ? 'text-mint-600' : 'text-red-600'}`}>{formatVND(income - expense)}</div></div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

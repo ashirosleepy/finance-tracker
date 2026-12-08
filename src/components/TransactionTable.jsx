@@ -7,9 +7,9 @@ const INCOME_TYPES = new Set(['income', 'debt_collect', 'debt_borrow'])
 function rowMeta(t) {
   const sign = INCOME_TYPES.has(t.type) ? '+' : t.type === 'transfer' || t.type === 'adjustment' ? '' : '-'
   const color = INCOME_TYPES.has(t.type)
-    ? 'text-brand-600 dark:text-brand-400'
+    ? 'text-mint-600 dark:text-mint-400'
     : sign === '-'
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-red-500 dark:text-red-400'
       : 'text-slate-600 dark:text-slate-300'
   return { sign, color }
 }
@@ -62,7 +62,7 @@ function groupByDay(transactions) {
 // TransactionForm as `initialData` and call updateTransaction on submit.
 export default function TransactionTable({ transactions, onDelete, onEdit }) {
   if (transactions.length === 0) {
-    return <div className="card text-center text-slate-400">Chưa có giao dịch nào.</div>
+    return <div className="card text-center text-slate-400">Chưa có giao dịch nào. (´• ω •`)</div>
   }
 
   const dayGroups = groupByDay(transactions)
@@ -76,7 +76,7 @@ export default function TransactionTable({ transactions, onDelete, onEdit }) {
             <div className="flex items-center justify-between px-1 mb-2">
               <div className="text-sm font-medium text-slate-500">{group.label}</div>
               {group.net !== 0 && (
-                <div className={`text-sm font-medium ${group.net > 0 ? 'text-brand-600 dark:text-brand-400' : 'text-red-600 dark:text-red-400'}`}>
+                <div className={`text-sm font-bold ${group.net > 0 ? 'text-mint-600 dark:text-mint-400' : 'text-red-500 dark:text-red-400'}`}>
                   {group.net > 0 ? '+' : ''}{formatVND(group.net)}
                 </div>
               )}
@@ -106,7 +106,7 @@ export default function TransactionTable({ transactions, onDelete, onEdit }) {
                       </div>
                     )}
                     <div className="flex gap-4 mt-3 pt-3 border-t border-slate-50 dark:border-slate-800">
-                      <button className="text-sm font-medium text-brand-600 dark:text-brand-400" onClick={() => onEdit?.(t)}>Sửa</button>
+                      <button className="text-sm font-bold text-brand-600 dark:text-brand-300" onClick={() => onEdit?.(t)}>Sửa</button>
                       <button className="text-sm font-medium text-red-600 dark:text-red-400" onClick={() => onDelete(t.id)}>Xóa</button>
                     </div>
                   </div>
@@ -133,12 +133,12 @@ export default function TransactionTable({ transactions, onDelete, onEdit }) {
           <tbody>
             {dayGroups.map((group) => (
               <Fragment key={group.key}>
-                <tr className="bg-slate-50 dark:bg-slate-800/60">
+                <tr className="bg-brand-50/70 dark:bg-slate-800/60">
                   <td colSpan={6} className="py-1.5 px-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">{group.label}</span>
                       {group.net !== 0 && (
-                        <span className={`text-xs font-medium ${group.net > 0 ? 'text-brand-600 dark:text-brand-400' : 'text-red-600 dark:text-red-400'}`}>
+                        <span className={`text-xs font-bold ${group.net > 0 ? 'text-mint-600 dark:text-mint-400' : 'text-red-500 dark:text-red-400'}`}>
                           {group.net > 0 ? '+' : ''}{formatVND(group.net)}
                         </span>
                       )}
