@@ -87,18 +87,35 @@ export async function createCategory(category) {
   return data
 }
 
+export async function updateCategory(id, patch) {
+  const { data, error } = await supabase.from('categories').update(patch).eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteCategory(id) {
+  const { error } = await supabase.from('categories').delete().eq('id', id)
+  if (error) throw error
+}
+
 // ---------------------------------------------------------------------------
 // Transactions
 // ---------------------------------------------------------------------------
-// filters: { fromDate, toDate, type, categoryId, accountId, debtId, creditCardId, bnplAccountId, search }
+// filters: { fromDate, toDate, type, categoryId, accountId, debtId, creditCardId, bnplAccountId, search, limit, offset }
 export async function getTransactions(filters = {}) {
   let query = supabase
     .from('transactions')
     .select('*, category:categories(id,name,kind), from_account:accounts!transactions_from_account_id_fkey(id,name), to_account:accounts!transactions_to_account_id_fkey(id,name)')
     .order('occurred_at', { ascending: false })
 
-  if (filters.fromDate) query = query.gte('occurred_at', filters.fromDate)
-  if (filters.toDate) query = query.lte('occurred_at', filters.toDate)
+  if (filters.fromDate) {
+    const start = filters.fromDate.length === 10 ? new Date(`${filters.fromDate}T00:00:00`).toISOString() : filters.fromDate
+    query = query.gte('occurred_at', start)
+  }
+  if (filters.toDate) {
+    const end = filters.toDate.length === 10 ? new Date(`${filters.toDate}T23:59:59.999`).toISOString() : filters.toDate
+    query = query.lte('occurred_at', end)
+  }
   if (filters.type) query = query.eq('type', filters.type)
   if (filters.categoryId) query = query.eq('category_id', filters.categoryId)
   if (filters.debtId) query = query.eq('debt_id', filters.debtId)
@@ -108,6 +125,10 @@ export async function getTransactions(filters = {}) {
     query = query.or(`from_account_id.eq.${filters.accountId},to_account_id.eq.${filters.accountId}`)
   }
   if (filters.search) query = query.ilike('description', `%${filters.search}%`)
+  if (filters.limit != null) {
+    const from = filters.offset || 0
+    query = query.range(from, from + filters.limit - 1)
+  }
 
   const { data, error } = await query
   if (error) throw error
@@ -195,6 +216,72 @@ export async function recordDebtPayment({ userId, debt, amount, accountId, note 
 
   const { error: txErr } = await supabase.from('transactions').insert(tx)
   if (txErr) throw txErr
+}
+
+// Adds principal to an existing debt ("nợ thêm" / "cho mượn thêm") and optionally
+// records the matching cash-movement transaction. Rolls back principal if tx fails.
+export async function addDebtPrincipal({ userId, debt, amount, accountId, note }) {
+  const prevPrincipal = Number(debt.principal_amount)
+  const nextPrincipal = prevPrincipal + Number(amount)
+  const { error: updErr } = await supabase
+    .from('debts')
+    .update({ principal_amount: nextPrincipal })
+    .eq('id', debt.debt_id)
+  if (updErr) throw updErr
+
+  if (accountId) {
+    const isLend = debt.direction === 'owed_to_me'
+    const tx = {
+      user_id: userId,
+      type: isLend ? 'debt_lend' : 'debt_borrow',
+      amount: Number(amount),
+      debt_id: debt.debt_id,
+      description: isLend ? `Cho ${debt.person_name} mượn thêm` : `Vay thêm từ ${debt.person_name}`,
+      note: note || null,
+    }
+    if (isLend) tx.from_account_id = accountId
+    else tx.to_account_id = accountId
+
+    const { error: txErr } = await supabase.from('transactions').insert(tx)
+    if (txErr) {
+      await supabase.from('debts').update({ principal_amount: prevPrincipal }).eq('id', debt.debt_id)
+      throw txErr
+    }
+  }
+}
+
+// Merges 2+ debt records for the same person & direction into the first record:
+// moves all debt_payments and transactions to the target debt, sums principal_amount,
+// then deletes the redundant debt rows.
+export async function mergeDuplicateDebts(group) {
+  if (!group || group.length < 2) return
+  const [target, ...others] = group
+  const otherIds = others.map((d) => d.debt_id)
+  const totalPrincipal = group.reduce((sum, d) => sum + Number(d.principal_amount), 0)
+
+  const { error: payErr } = await supabase
+    .from('debt_payments')
+    .update({ debt_id: target.debt_id })
+    .in('debt_id', otherIds)
+  if (payErr) throw payErr
+
+  const { error: txErr } = await supabase
+    .from('transactions')
+    .update({ debt_id: target.debt_id })
+    .in('debt_id', otherIds)
+  if (txErr) throw txErr
+
+  const { error: updErr } = await supabase
+    .from('debts')
+    .update({ principal_amount: totalPrincipal })
+    .eq('id', target.debt_id)
+  if (updErr) throw updErr
+
+  const { error: delErr } = await supabase
+    .from('debts')
+    .delete()
+    .in('id', otherIds)
+  if (delErr) throw delErr
 }
 
 // ---------------------------------------------------------------------------

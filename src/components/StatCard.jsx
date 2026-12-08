@@ -8,8 +8,8 @@ export default function StatCard({ label, value, tone = 'default', sub }) {
 
   const accentBorder = {
     default: 'border-l-slate-300 dark:border-l-slate-700',
-    positive: 'border-l-brand-500',
-    negative: 'border-l-red-500',
+    positive: 'border-l-brand-500 dark:border-l-brand-500',
+    negative: 'border-l-red-500 dark:border-l-red-500',
     neutral: 'border-l-sky-400 dark:border-l-sky-500',
   }[tone]
 

@@ -9,6 +9,9 @@ import { TRANSACTION_TYPE_LABELS } from '../lib/formatters'
 import TransactionForm from '../components/TransactionForm'
 import TransactionTable from '../components/TransactionTable'
 
+const PAGE_SIZE = 30
+const EMPTY_FILTERS = { type: '', accountId: '', categoryId: '', search: '', fromDate: '', toDate: '' }
+
 export default function Transactions() {
   const { user } = useAuth()
   const [accounts, setAccounts] = useState([])
@@ -19,8 +22,10 @@ export default function Transactions() {
   const [transactions, setTransactions] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState(null)
-  const [filters, setFilters] = useState({ type: '', accountId: '', categoryId: '', search: '' })
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
   const hasActiveFilters = Object.values(filters).some(Boolean)
 
   async function loadAll() {
@@ -30,16 +35,36 @@ export default function Transactions() {
     setAccounts(acc); setCategories(cat); setCreditCards(cc); setDebts(dt); setBnplAccounts(bnpl)
   }
 
-  async function loadTransactions() {
-    setLoading(true)
-    const tx = await getTransactions({
+  function buildFilterQuery(extra = {}) {
+    return {
       type: filters.type || undefined,
       accountId: filters.accountId || undefined,
       categoryId: filters.categoryId || undefined,
       search: filters.search || undefined,
-    })
+      fromDate: filters.fromDate || undefined,
+      toDate: filters.toDate || undefined,
+      limit: PAGE_SIZE,
+      ...extra,
+    }
+  }
+
+  async function loadTransactions() {
+    setLoading(true)
+    const tx = await getTransactions(buildFilterQuery({ offset: 0 }))
     setTransactions(tx)
+    setHasMore(tx.length === PAGE_SIZE)
     setLoading(false)
+  }
+
+  async function handleLoadMore() {
+    setLoadingMore(true)
+    try {
+      const next = await getTransactions(buildFilterQuery({ offset: transactions.length }))
+      setTransactions((prev) => [...prev, ...next])
+      setHasMore(next.length === PAGE_SIZE)
+    } finally {
+      setLoadingMore(false)
+    }
   }
 
   useEffect(() => { loadAll() }, [])
@@ -150,27 +175,43 @@ export default function Transactions() {
         />
       )}
 
-      <div className="card grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+      <div className="card grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
         <input
           className="input col-span-2 py-2.5 sm:col-span-1 sm:max-w-xs" placeholder="Tìm theo mô tả..."
           value={filters.search} onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
         />
-        <select className="input py-2.5 sm:max-w-[160px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
+        <select className="input py-2.5 sm:max-w-[165px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
           <option value="">Tất cả loại</option>
           {Object.entries(TRANSACTION_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select className="input py-2.5 sm:max-w-[160px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
+        <select className="input py-2.5 sm:max-w-[165px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
           <option value="">Tất cả tài khoản</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
-        <select className="input py-2.5 sm:max-w-[160px]" value={filters.categoryId} onChange={(e) => setFilters((f) => ({ ...f, categoryId: e.target.value }))}>
+        <select className="input py-2.5 sm:max-w-[165px]" value={filters.categoryId} onChange={(e) => setFilters((f) => ({ ...f, categoryId: e.target.value }))}>
           <option value="">Tất cả danh mục</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        <input
+          type="date"
+          aria-label="Từ ngày"
+          title="Từ ngày"
+          className="input py-2.5 sm:max-w-[155px]"
+          value={filters.fromDate}
+          onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
+        />
+        <input
+          type="date"
+          aria-label="Đến ngày"
+          title="Đến ngày"
+          className="input py-2.5 sm:max-w-[155px]"
+          value={filters.toDate}
+          onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
+        />
         {hasActiveFilters && (
           <button
-            onClick={() => setFilters({ type: '', accountId: '', categoryId: '', search: '' })}
-            className="col-span-2 sm:col-span-1 py-2 text-sm text-slate-500 hover:text-slate-700 underline underline-offset-2"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="col-span-2 sm:col-span-1 py-2 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-2"
           >
             Xóa lọc
           </button>
@@ -178,7 +219,21 @@ export default function Transactions() {
       </div>
 
       {loading ? <div className="text-slate-400">Đang tải...</div> : (
-        <TransactionTable transactions={transactions} onDelete={handleDelete} onEdit={handleEdit} />
+        <>
+          <TransactionTable transactions={transactions} onDelete={handleDelete} onEdit={handleEdit} />
+          {hasMore && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={handleLoadMore}
+                className="btn-secondary min-w-[180px]"
+              >
+                {loadingMore ? 'Đang tải thêm...' : 'Tải thêm giao dịch'}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

@@ -47,12 +47,12 @@ export default function Login() {
         </div>
 
         <div>
-          <label className="label">Email</label>
-          <input type="email" required className="input" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label htmlFor="login-email" className="label">Email</label>
+          <input id="login-email" type="email" required className="input" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
-          <label className="label">Mật khẩu</label>
-          <input type="password" required minLength={6} className="input" placeholder="••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label htmlFor="login-password" className="label">Mật khẩu</label>
+          <input id="login-password" type="password" required minLength={6} className="input" placeholder="••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
 
         {error && (

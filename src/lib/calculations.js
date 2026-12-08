@@ -1,4 +1,4 @@
-import { billForDate, billForDueDate } from './shopeeBill'
+import { billForDate, billForDueDate } from './shopeeBill.js'
 
 // All calculations here read already-fetched data (from the DB views / tables)
 // and never touch the database themselves — keeps the money-math testable
@@ -251,4 +251,16 @@ export function buildBnplBills({ charges = [], installmentPayments = [], billRow
       const lastItemPaid = items.map((i) => i.paidAt).filter(Boolean).sort().pop() || null
       return { ...b, items, total, payable, paid, paidAt: row?.paid_at || lastItemPaid, upcoming: b.key > currentKey }
     })
+}
+
+// Groups debts that share the same direction and normalized person_name (case/whitespace-insensitive).
+// Returns only groups with 2+ records so callers can merge them.
+export function findDuplicateDebtGroups(debts = []) {
+  const groups = new Map()
+  for (const d of debts) {
+    const key = `${d.direction}::${(d.person_name || '').trim().toLowerCase()}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(d)
+  }
+  return [...groups.values()].filter((list) => list.length > 1)
 }
