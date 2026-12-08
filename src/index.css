@@ -105,6 +105,23 @@ h1, h2, h3 {
          transition-all duration-150;
 }
 
+/* Date/time inputs trên mobile (iOS/Android) có min-width riêng nên hay tràn ô lưới — ép co lại */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
+
 .label {
   @apply block text-sm font-bold text-brand-700/80 mb-1.5 dark:text-brand-300/80;
 }

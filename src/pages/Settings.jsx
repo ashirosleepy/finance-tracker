@@ -2,12 +2,34 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
-  getTransactions, getAccounts, createTransaction, createAccount,
+  getAllTransactions, getTransactionsByIds, createTransaction, createTransactions, updateTransaction,
+  getAccounts, createAccount,
 } from '../lib/queries'
 
 function csvEscape(value) {
   const s = String(value ?? '')
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+// Các cột giao dịch được đồng bộ khi import.
+const TX_FIELDS = [
+  'type', 'amount', 'occurred_at',
+  'from_account_id', 'to_account_id', 'category_id',
+  'credit_card_id', 'debt_id', 'bnpl_account_id',
+  'description', 'note', 'affects_balance',
+]
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function sameValue(field, a, b) {
+  const na = a === undefined || a === '' ? null : a
+  const nb = b === undefined || b === '' ? null : b
+  if (field === 'amount') return Number(na) === Number(nb)
+  if (field === 'occurred_at') {
+    if (na === null || nb === null) return na === nb
+    return new Date(na).getTime() === new Date(nb).getTime()
+  }
+  return na === nb
 }
 
 export default function Settings() {
@@ -19,6 +41,7 @@ export default function Settings() {
   const [status, setStatus] = useState('')
   const [backupRange, setBackupRange] = useState('all')
   const [backupPeriod, setBackupPeriod] = useState('')
+  const [importMode, setImportMode] = useState('skip') // 'skip' | 'overwrite'
   const fileInputRef = useRef()
 
   async function load() { setCategories(await getCategories()) }
@@ -96,22 +119,32 @@ export default function Settings() {
   }
 
   async function handleExportJSON() {
-    const filters = getBackupFilters()
-    const [transactions, accounts] = await Promise.all([getTransactions(filters), getAccounts()])
-    const payload = { exported_at: new Date().toISOString(), accounts, categories, transactions }
-    downloadFile(`finance-export-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json')
+    setStatus('')
+    try {
+      const filters = getBackupFilters()
+      const [transactions, accounts] = await Promise.all([getAllTransactions(filters), getAccounts()])
+      const payload = { version: 2, exported_at: new Date().toISOString(), accounts, categories, transactions }
+      downloadFile(`finance-export-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json')
+    } catch (err) {
+      setStatus('Lỗi export: ' + (err.message || err))
+    }
   }
 
   async function handleExportCSV() {
-    const transactions = await getTransactions(getBackupFilters())
-    const header = ['occurred_at', 'type', 'amount', 'category', 'from_account', 'to_account', 'description', 'note']
-    const rows = transactions.map((t) => [
-      t.occurred_at, t.type, t.amount, t.category?.name || '', t.from_account?.name || '', t.to_account?.name || '',
-      t.description || '', t.note || '',
-    ].map(csvEscape))
-    // Prepend UTF-8 BOM so Excel displays Vietnamese diacritics properly.
-    const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n')
-    downloadFile(`transactions-${backupLabel()}-${Date.now()}.csv`, csv, 'text/csv;charset=utf-8;')
+    setStatus('')
+    try {
+      const transactions = await getAllTransactions(getBackupFilters())
+      const header = ['occurred_at', 'type', 'amount', 'category', 'from_account', 'to_account', 'description', 'note']
+      const rows = transactions.map((t) => [
+        t.occurred_at, t.type, t.amount, t.category?.name || '', t.from_account?.name || '', t.to_account?.name || '',
+        t.description || '', t.note || '',
+      ].map(csvEscape))
+      // Prepend UTF-8 BOM so Excel displays Vietnamese diacritics properly.
+      const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n')
+      downloadFile(`transactions-${backupLabel()}-${Date.now()}.csv`, csv, 'text/csv;charset=utf-8;')
+    } catch (err) {
+      setStatus('Lỗi export: ' + (err.message || err))
+    }
   }
 
   function downloadFile(filename, content, mime) {
@@ -125,12 +158,24 @@ export default function Settings() {
   async function handleImportJSON(e) {
     const file = e.target.files[0]
     if (!file) return
-    setStatus('Đang import...')
-    try {
-      const text = await file.text()
-      const data = JSON.parse(text)
+    const overwrite = importMode === 'overwrite'
+    if (overwrite && !confirm(
+      'Chế độ GHI ĐÈ sẽ cập nhật danh mục và giao dịch đã có (trùng ID) theo nội dung trong file.\n' +
+      'Dữ liệu hiện tại của các dòng đó sẽ bị thay thế. Tiếp tục?'
+    )) {
+      e.target.value = ''
+      return
+    }
 
+    setStatus('Đang import...')
+    const stats = { catAdded: 0, catUpdated: 0, txAdded: 0, txUpdated: 0, txSkipped: 0, txUnchanged: 0 }
+    const errors = []
+    try {
+      const data = JSON.parse(await file.text())
+
+      // ---- Tài khoản: khớp theo ID, rồi theo tên; chưa có thì tạo mới ----
       const existingAccounts = await getAccounts()
+      const accountById = new Set(existingAccounts.map((a) => a.id))
       const existingByName = new Map(
         existingAccounts.map((a) => [a.name.trim().toLowerCase(), a.id])
       )
@@ -138,68 +183,156 @@ export default function Settings() {
       for (const a of existingAccounts) accountIdMap[a.id] = a.id
 
       for (const a of data.accounts || []) {
+        const fileId = a.id || a.account_id
+        if (fileId && accountById.has(fileId)) { accountIdMap[fileId] = fileId; continue }
         const key = (a.name || '').trim().toLowerCase()
         const existingId = existingByName.get(key)
         if (existingId) {
-          accountIdMap[a.id || a.account_id] = existingId
+          accountIdMap[fileId] = existingId
         } else {
           const created = await createAccount({
             user_id: user.id, name: a.name, type: a.type,
             opening_balance: a.opening_balance || a.current_balance || 0, note: a.note,
           })
-          accountIdMap[a.id || a.account_id] = created.id
+          accountIdMap[fileId] = created.id
           existingByName.set(key, created.id)
         }
       }
 
+      // ---- Danh mục: khớp theo ID (ghi đè tên/loại nếu chọn), rồi theo tên+loại ----
       const existingCats = await getCategories()
       const catKey = (name, kind) => `${(name || '').trim().toLowerCase()}::${kind || 'expense'}`
+      const catById = new Map(existingCats.map((c) => [c.id, c]))
       const existingCatByKey = new Map(existingCats.map((c) => [catKey(c.name, c.kind), c.id]))
       const categoryIdMap = {}
       for (const c of existingCats) categoryIdMap[c.id] = c.id
 
       for (const c of data.categories || []) {
-        const key = catKey(c.name, c.kind)
-        const existingId = existingCatByKey.get(key)
+        if (!c.name) continue
+        const name = c.name.trim()
+        const kind = c.kind || 'expense'
+        const current = c.id ? catById.get(c.id) : null
+
+        if (current) {
+          categoryIdMap[c.id] = current.id
+          if (overwrite && (current.name !== name || current.kind !== kind)) {
+            try {
+              await updateCategory(current.id, { name, kind })
+              existingCatByKey.delete(catKey(current.name, current.kind))
+              existingCatByKey.set(catKey(name, kind), current.id)
+              stats.catUpdated++
+            } catch (err) {
+              errors.push(`danh mục "${name}": ${err.message || err}`)
+            }
+          }
+          continue
+        }
+
+        const existingId = existingCatByKey.get(catKey(name, kind))
         if (existingId) {
           categoryIdMap[c.id] = existingId
-        } else if (c.name) {
-          const created = await createCategory({ user_id: user.id, name: c.name.trim(), kind: c.kind || 'expense' })
-          categoryIdMap[c.id] = created.id
-          existingCatByKey.set(key, created.id)
+        } else {
+          try {
+            const created = await createCategory({ user_id: user.id, name, kind })
+            categoryIdMap[c.id] = created.id
+            existingCatByKey.set(catKey(name, kind), created.id)
+            stats.catAdded++
+          } catch (err) {
+            errors.push(`danh mục "${name}": ${err.message || err}`)
+          }
         }
       }
 
-      let okCount = 0
-      const errors = []
-      for (const [i, t] of (data.transactions || []).entries()) {
-        try {
-          await createTransaction({
-            user_id: user.id,
-            type: t.type,
-            amount: t.amount,
-            occurred_at: t.occurred_at,
-            from_account_id: t.from_account_id ? (accountIdMap[t.from_account_id] || t.from_account_id) : null,
-            to_account_id: t.to_account_id ? (accountIdMap[t.to_account_id] || t.to_account_id) : null,
-            category_id: t.category_id ? (categoryIdMap[t.category_id] || t.category_id) : null,
-            credit_card_id: t.credit_card_id || null,
-            debt_id: t.debt_id || null,
-            bnpl_account_id: t.bnpl_account_id || null,
-            description: t.description,
-            note: t.note,
-            affects_balance: t.affects_balance ?? true,
-          })
-          okCount++
-        } catch (rowErr) {
-          errors.push(`dòng ${i + 1}: ${rowErr.message}`)
+      // ---- Giao dịch ----
+      const fkMaps = {
+        from_account_id: accountIdMap,
+        to_account_id: accountIdMap,
+        category_id: categoryIdMap,
+      }
+      const mapValue = (field, v) => {
+        if (v === undefined || v === null || v === '') return null
+        const map = fkMaps[field]
+        return map ? (map[v] || v) : v
+      }
+
+      const fileTx = data.transactions || []
+      const existingTx = await getTransactionsByIds(fileTx.map((t) => t.id))
+      const existingTxById = new Map(existingTx.map((t) => [t.id, t]))
+
+      const toInsert = []
+      const toUpdate = []
+      for (const [i, t] of fileTx.entries()) {
+        const existing = t.id ? existingTxById.get(t.id) : null
+        if (existing) {
+          if (!overwrite) { stats.txSkipped++; continue }
+          const patch = {}
+          for (const field of TX_FIELDS) {
+            if (!(field in t)) continue
+            const next = mapValue(field, t[field])
+            if (!sameValue(field, existing[field], next)) patch[field] = next
+          }
+          if (Object.keys(patch).length === 0) stats.txUnchanged++
+          else toUpdate.push({ index: i, id: existing.id, patch })
+        } else {
+          const row = { user_id: user.id }
+          for (const field of TX_FIELDS) row[field] = mapValue(field, t[field])
+          row.affects_balance = t.affects_balance ?? true
+          if (typeof t.id === 'string' && UUID_RE.test(t.id)) row.id = t.id // giữ ID để import lại không bị nhân đôi
+          toInsert.push({ index: i, row })
         }
       }
-      const total = (data.transactions || []).length
-      if (errors.length === 0) {
-        setStatus(`Import thành công! Đã thêm ${okCount}/${total} giao dịch.`)
-      } else {
-        setStatus(`Đã thêm ${okCount}/${total} giao dịch. Lỗi ${errors.length} dòng: ${errors.slice(0, 3).join(' | ')}${errors.length > 3 ? ' ...' : ''}`)
+
+      // Thêm mới theo lô; lô lỗi thì thử từng dòng để biết dòng nào hỏng.
+      const CHUNK = 200
+      for (let i = 0; i < toInsert.length; i += CHUNK) {
+        setStatus(`Đang import... thêm ${Math.min(i + CHUNK, toInsert.length)}/${toInsert.length} giao dịch mới`)
+        const chunk = toInsert.slice(i, i + CHUNK)
+        try {
+          await createTransactions(chunk.map((x) => x.row))
+          stats.txAdded += chunk.length
+        } catch {
+          for (const item of chunk) {
+            let lastErr = null
+            try {
+              await createTransaction(item.row)
+              stats.txAdded++
+              continue
+            } catch (err) { lastErr = err }
+            if (item.row.id) {
+              try {
+                const { id: _drop, ...rest } = item.row
+                await createTransaction(rest)
+                stats.txAdded++
+                continue
+              } catch (err) { lastErr = err }
+            }
+            errors.push(`dòng ${item.index + 1}: ${lastErr?.message || lastErr}`)
+          }
+        }
       }
+
+      // Ghi đè các giao dịch đã có (chỉ cập nhật những cột thực sự khác).
+      const PAR = 10
+      for (let i = 0; i < toUpdate.length; i += PAR) {
+        setStatus(`Đang import... cập nhật ${Math.min(i + PAR, toUpdate.length)}/${toUpdate.length} giao dịch`)
+        const chunk = toUpdate.slice(i, i + PAR)
+        const results = await Promise.allSettled(chunk.map((x) => updateTransaction(x.id, x.patch)))
+        results.forEach((r, k) => {
+          if (r.status === 'fulfilled') stats.txUpdated++
+          else errors.push(`dòng ${chunk[k].index + 1}: ${r.reason?.message || r.reason}`)
+        })
+      }
+
+      const parts = [`+${stats.txAdded} giao dịch mới`]
+      if (overwrite) parts.push(`${stats.txUpdated} giao dịch được ghi đè`, `${stats.txUnchanged} không đổi`)
+      else if (stats.txSkipped) parts.push(`bỏ qua ${stats.txSkipped} giao dịch đã tồn tại`)
+      if (stats.catAdded) parts.push(`+${stats.catAdded} danh mục`)
+      if (stats.catUpdated) parts.push(`${stats.catUpdated} danh mục được cập nhật`)
+      let msg = `Import xong: ${parts.join(', ')}.`
+      if (errors.length > 0) {
+        msg += ` Lỗi ${errors.length} mục: ${errors.slice(0, 3).join(' | ')}${errors.length > 3 ? ' ...' : ''}`
+      }
+      setStatus(msg)
       await load()
     } catch (err) {
       setStatus('Lỗi import: ' + err.message)
@@ -313,13 +446,31 @@ export default function Settings() {
             </label>
           )}
         </div>
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="flex flex-wrap gap-2 mb-4">
           <button className="btn-secondary" disabled={backupRange !== 'all' && !backupPeriod} onClick={handleExportJSON}>Export JSON</button>
           <button className="btn-secondary" disabled={backupRange !== 'all' && !backupPeriod} onClick={handleExportCSV}>Export CSV (giao dịch)</button>
-          <button className="btn-secondary" onClick={() => fileInputRef.current.click()}>Import JSON</button>
-          <input ref={fileInputRef} type="file" accept="application/json" hidden onChange={handleImportJSON} />
         </div>
-        {status && <p className="text-sm text-slate-500 dark:text-slate-400">{status}</p>}
+
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="block text-slate-500 mb-1">Khi import gặp dữ liệu đã có (trùng ID)</span>
+              <select className="input" value={importMode} onChange={(e) => setImportMode(e.target.value)}>
+                <option value="skip">Giữ dữ liệu cũ, chỉ thêm mục mới</option>
+                <option value="overwrite">Ghi đè bằng dữ liệu trong file</option>
+              </select>
+            </label>
+            <button className="btn-secondary" onClick={() => fileInputRef.current.click()}>Import JSON</button>
+            <input ref={fileInputRef} type="file" accept="application/json" hidden onChange={handleImportJSON} />
+          </div>
+          <p className="text-xs text-slate-400">
+            {importMode === 'overwrite'
+              ? 'Ghi đè: danh mục (tên, loại) và giao dịch (phân loại, số tiền, tài khoản, mô tả...) trùng ID sẽ được cập nhật theo file. Mục chưa có vẫn được thêm mới. Hãy export sao lưu trước khi ghi đè.'
+              : 'Giao dịch và danh mục đã có sẽ được giữ nguyên; chỉ những mục chưa có mới được thêm (import lại cùng một file sẽ không bị nhân đôi).'}
+          </p>
+        </div>
+
+        {status && <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">{status}</p>}
         <p className="text-xs text-slate-400 mt-2">
           Dữ liệu được lưu trực tiếp trên Supabase (PostgreSQL) nên sẽ không mất khi bạn cập nhật code website.
           Export chỉ để bạn tự sao lưu thêm phòng trường hợp cần khôi phục.

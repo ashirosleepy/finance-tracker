@@ -107,6 +107,7 @@ export async function getTransactions(filters = {}) {
     .from('transactions')
     .select('*, category:categories(id,name,kind), from_account:accounts!transactions_from_account_id_fkey(id,name), to_account:accounts!transactions_to_account_id_fkey(id,name)')
     .order('occurred_at', { ascending: false })
+    .order('id') // thứ tự ổn định khi phân trang
 
   if (filters.fromDate) {
     const start = filters.fromDate.length === 10 ? new Date(`${filters.fromDate}T00:00:00`).toISOString() : filters.fromDate
@@ -137,6 +138,41 @@ export async function getTransactions(filters = {}) {
 
 export async function createTransaction(tx) {
   const { data, error } = await supabase.from('transactions').insert(tx).select().single()
+  if (error) throw error
+  return data
+}
+
+// Lấy TẤT CẢ giao dịch khớp bộ lọc. Supabase/PostgREST mặc định chỉ trả tối đa 1000 dòng
+// mỗi lần, nên phải phân trang — nếu không file sao lưu sẽ bị cắt cụt âm thầm.
+const TX_PAGE_SIZE = 1000
+export async function getAllTransactions(filters = {}) {
+  const all = []
+  for (let offset = 0; ; offset += TX_PAGE_SIZE) {
+    const page = await getTransactions({ ...filters, limit: TX_PAGE_SIZE, offset })
+    all.push(...page)
+    if (page.length < TX_PAGE_SIZE) break
+  }
+  return all
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Lấy các giao dịch hiện có theo danh sách id (dùng khi import để biết dòng nào đã tồn tại).
+export async function getTransactionsByIds(ids) {
+  const unique = [...new Set((ids || []).filter((id) => typeof id === 'string' && UUID_RE.test(id)))]
+  const rows = []
+  for (let i = 0; i < unique.length; i += 100) {
+    const { data, error } = await supabase.from('transactions').select('*').in('id', unique.slice(i, i + 100))
+    if (error) throw error
+    rows.push(...data)
+  }
+  return rows
+}
+
+// Thêm nhiều giao dịch trong một lần gọi (import số lượng lớn).
+export async function createTransactions(rows) {
+  if (!rows || rows.length === 0) return []
+  const { data, error } = await supabase.from('transactions').insert(rows).select()
   if (error) throw error
   return data
 }

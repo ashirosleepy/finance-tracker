@@ -155,7 +155,7 @@ export default function Transactions() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Giao dịch</h1>
+        <h1 className="page-title">Giao dịch ✧</h1>
         <button
           className="btn-primary px-3 py-2 text-sm sm:px-4 sm:text-base"
           onClick={() => {
@@ -175,7 +175,7 @@ export default function Transactions() {
         />
       )}
 
-      <div className="card grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-end sm:gap-2.5">
+      <div className="card grid grid-cols-2 gap-2.5 overflow-hidden sm:flex sm:flex-wrap sm:items-end sm:gap-2.5">
         <div className="col-span-2 sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
           <input
             className="input py-2.5"
@@ -184,11 +184,11 @@ export default function Transactions() {
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
           />
         </div>
-        <select className="input py-2.5 sm:w-[155px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
+        <select className="input min-w-0 py-2.5 sm:w-[155px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
           <option value="">Tất cả loại</option>
           {Object.entries(TRANSACTION_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select className="input py-2.5 sm:w-[155px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
+        <select className="input min-w-0 py-2.5 sm:w-[155px]" value={filters.accountId} onChange={(e) => setFilters((f) => ({ ...f, accountId: e.target.value }))}>
           <option value="">Tất cả tài khoản</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
@@ -196,32 +196,34 @@ export default function Transactions() {
           <option value="">Tất cả danh mục</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <label className="block sm:w-[150px]">
-          <span className="block text-[11px] font-medium text-slate-400 mb-1 sm:hidden">Từ ngày</span>
+        <div className="col-span-2 grid grid-cols-2 gap-2.5 min-w-0 sm:contents">
+        <label className="block min-w-0 sm:w-[150px]">
+          <span className="block text-xs font-bold text-brand-700/80 dark:text-brand-300/80 mb-1 sm:hidden">Từ ngày</span>
           <input
             type="date"
             aria-label="Từ ngày"
             title="Từ ngày"
-            className="input py-2.5 text-sm"
+            className="input py-2.5 text-sm px-3"
             value={filters.fromDate}
             onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
           />
         </label>
-        <label className="block sm:w-[150px]">
-          <span className="block text-[11px] font-medium text-slate-400 mb-1 sm:hidden">Đến ngày</span>
+        <label className="block min-w-0 sm:w-[150px]">
+          <span className="block text-xs font-bold text-brand-700/80 dark:text-brand-300/80 mb-1 sm:hidden">Đến ngày</span>
           <input
             type="date"
             aria-label="Đến ngày"
             title="Đến ngày"
-            className="input py-2.5 text-sm"
+            className="input py-2.5 text-sm px-3"
             value={filters.toDate}
             onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
           />
         </label>
+        </div>
         {hasActiveFilters && (
           <button
             onClick={() => setFilters(EMPTY_FILTERS)}
-            className="col-span-2 sm:col-span-1 py-2 px-2 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-2"
+            className="col-span-2 sm:col-span-1 py-2 px-2 text-sm font-bold text-brand-600 hover:text-brand-700 dark:text-brand-300 underline underline-offset-2"
           >
             Xóa lọc
           </button>
