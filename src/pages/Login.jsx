@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { ensureDefaultCategories } from '../lib/queries'
 import Mascot from '../components/Mascot'
 import Petals from '../components/Petals'
 
+// Web chỉ dành cho một người nên chỉ có đăng nhập, không có đăng ký.
+// (Muốn chặn hẳn đăng ký ở phía máy chủ: Supabase → Authentication → tắt "Allow new users to sign up".)
 export default function Login() {
-  const { user, signInWithPassword, signUp } = useAuth()
-  const [mode, setMode] = useState('signin')
+  const { user, signInWithPassword } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
@@ -20,14 +20,8 @@ export default function Login() {
     setError(null)
     setLoading(true)
     try {
-      if (mode === 'signin') {
-        const { error } = await signInWithPassword(email, password)
-        if (error) throw error
-      } else {
-        const { data, error } = await signUp(email, password)
-        if (error) throw error
-        if (data.user) await ensureDefaultCategories(data.user.id)
-      }
+      const { error } = await signInWithPassword(email, password)
+      if (error) throw error
     } catch (err) {
       setError(err.message)
     } finally {
@@ -48,7 +42,7 @@ export default function Login() {
           </div>
           <h1 className="page-title text-2xl pt-1">Quản lý tài chính cá nhân</h1>
           <p className="text-xs text-slate-400">
-            {mode === 'signin' ? 'Okaeri~ Đăng nhập để theo dõi thu chi & tài sản nhé ♡' : 'Tạo tài khoản mới để bắt đầu cuộc phiêu lưu ✧'}
+            Okaeri~ Đăng nhập để theo dõi thu chi & tài sản nhé ♡
           </p>
         </div>
 
@@ -68,15 +62,7 @@ export default function Login() {
         )}
 
         <button type="submit" disabled={loading} className="btn-primary w-full">
-          {loading ? 'Đang xử lý... (｡•̀ᴗ-)✧' : mode === 'signin' ? 'Đăng nhập' : 'Đăng ký'}
-        </button>
-
-        <button
-          type="button"
-          className="text-xs text-slate-500 hover:text-brand-600 dark:text-slate-400 w-full text-center transition-colors"
-          onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-        >
-          {mode === 'signin' ? 'Chưa có tài khoản? Đăng ký' : 'Đã có tài khoản? Đăng nhập'}
+          {loading ? 'Đang xử lý... (｡•̀ᴗ-)✧' : 'Đăng nhập'}
         </button>
       </form>
     </div>
