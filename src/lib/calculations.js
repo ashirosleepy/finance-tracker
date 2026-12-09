@@ -264,3 +264,55 @@ export function findDuplicateDebtGroups(debts = []) {
   }
   return [...groups.values()].filter((list) => list.length > 1)
 }
+
+// ---------------------------------------------------------------------------
+// Ngân sách theo tháng
+// ---------------------------------------------------------------------------
+// budgets: các dòng bảng `budgets` (period = 'month'). category_id = null nghĩa là
+// ngân sách TỔNG cho mọi khoản chi. Một ngân sách áp dụng cho mọi tháng kể từ
+// period_start; nếu cùng danh mục có nhiều dòng thì lấy dòng mới nhất còn hiệu lực.
+// transactions: giao dịch trong tháng đang xem. Chỉ tính các loại chi tiêu thật
+// (EXPENSE_TYPES) — không tính chuyển tiền, trả thẻ, trả nợ.
+export function computeBudgetProgress(budgets = [], transactions = [], monthDate = new Date()) {
+  const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
+  const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 23, 59, 59, 999)
+  const monthKey = localISO(monthStart)
+
+  const spentByCategory = {}
+  let totalSpent = 0
+  for (const t of transactions) {
+    if (!EXPENSE_TYPES.has(t.type)) continue
+    const d = new Date(t.occurred_at)
+    if (d < monthStart || d > monthEnd) continue
+    const amount = Number(t.amount) || 0
+    const key = t.category_id || '__none__'
+    spentByCategory[key] = (spentByCategory[key] || 0) + amount
+    totalSpent += amount
+  }
+
+  // Chọn ngân sách đang hiệu lực cho từng danh mục trong tháng này.
+  const active = {}
+  for (const b of budgets) {
+    if (b.period && b.period !== 'month') continue
+    if (b.period_start && b.period_start.slice(0, 10) > monthKey) continue
+    const key = b.category_id || '__total__'
+    if (!active[key] || (b.period_start || '') > (active[key].period_start || '')) active[key] = b
+  }
+
+  const items = Object.values(active).map((b) => {
+    const limit = Number(b.amount) || 0
+    const spent = b.category_id ? (spentByCategory[b.category_id] || 0) : totalSpent
+    const pct = limit > 0 ? (spent / limit) * 100 : 0
+    const status = pct > 100 ? 'over' : pct >= 80 ? 'warning' : 'ok'
+    return { budget: b, categoryId: b.category_id || null, limit, spent, remaining: limit - spent, pct, status }
+  })
+  // Ngân sách tổng lên đầu, còn lại xếp theo % đã dùng giảm dần.
+  items.sort((a, b) => (a.categoryId === null ? -1 : b.categoryId === null ? 1 : b.pct - a.pct))
+
+  const budgetedIds = new Set(items.filter((i) => i.categoryId).map((i) => i.categoryId))
+  const unbudgetedSpent = Object.entries(spentByCategory)
+    .filter(([id]) => !budgetedIds.has(id))
+    .reduce((s, [, v]) => s + v, 0)
+
+  return { items, totalSpent, unbudgetedSpent }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { getAccountBalances, getSavingsGoals, createSavingsGoal, updateSavingsGoal } from '../lib/queries'
+import { getAccountBalances, getSavingsGoals, createSavingsGoal, updateSavingsGoal, deleteSavingsGoal } from '../lib/queries'
 import { computeAssetTotals } from '../lib/calculations'
 import { formatVND, formatDate } from '../lib/formatters'
 
@@ -56,6 +56,17 @@ export default function Savings() {
     })
     setEditingId(g.id)
     setShowForm(true)
+  }
+
+  async function handleDelete(g) {
+    if (!confirm(`Xóa mục tiêu "${g.name}"? Tài khoản tiết kiệm và số dư không bị ảnh hưởng.`)) return
+    try {
+      await deleteSavingsGoal(g.id)
+      if (editingId === g.id) handleCancelForm()
+      await load()
+    } catch (err) {
+      alert('Không xóa được: ' + (err.message || err))
+    }
   }
 
   function handleCancelForm() {
@@ -140,7 +151,10 @@ export default function Savings() {
               <div key={g.id} className="card">
                 <div className="flex items-start justify-between">
                   <div className="font-medium">{g.name}</div>
-                  <button className="text-xs text-slate-400 hover:text-blue-600" onClick={() => handleEdit(g)}>Sửa</button>
+                  <div className="flex gap-3 text-xs">
+                    <button className="text-slate-400 hover:text-blue-600" onClick={() => handleEdit(g)}>Sửa</button>
+                    <button className="text-slate-400 hover:text-red-600" onClick={() => handleDelete(g)}>Xóa</button>
+                  </div>
                 </div>
                 {g.target_amount && <div className="text-sm text-slate-500 mt-1">Mục tiêu: {mask(g.target_amount)}</div>}
                 {g.target_date && <div className="text-xs text-slate-400">Hạn: {formatDate(g.target_date)}</div>}

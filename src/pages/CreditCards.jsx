@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { getCreditCardBalances, createCreditCard, deleteCreditCard } from '../lib/queries'
+import { getCreditCardBalances, getCreditCards, createCreditCard, updateCreditCard, deleteCreditCard } from '../lib/queries'
 import { formatVND } from '../lib/formatters'
 
 const emptyForm = { name: '', credit_limit: '', statement_day: '5', due_day: '20', note: '' }
@@ -10,18 +10,53 @@ export default function CreditCards() {
   const [cards, setCards] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(emptyForm)
+  const [editingId, setEditingId] = useState(null)
+  const [error, setError] = useState('')
 
-  async function load() { setCards(await getCreditCardBalances()) }
+  async function load() {
+    // Ghép số dư (view) với thông tin gốc của thẻ (ngày sao kê, hạn trả, ghi chú).
+    const [balances, raw] = await Promise.all([getCreditCardBalances(), getCreditCards()])
+    const byId = Object.fromEntries(raw.map((c) => [c.id, c]))
+    setCards(balances.map((b) => ({ ...byId[b.credit_card_id], ...b })))
+  }
   useEffect(() => { load() }, [])
+
+  function closeForm() {
+    setForm(emptyForm); setEditingId(null); setShowForm(false)
+  }
+
+  function handleEdit(c) {
+    setForm({
+      name: c.name || '',
+      credit_limit: String(c.credit_limit ?? ''),
+      statement_day: String(c.statement_day ?? '5'),
+      due_day: String(c.due_day ?? '20'),
+      note: c.note || '',
+    })
+    setEditingId(c.credit_card_id)
+    setError('')
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
-    await createCreditCard({
-      user_id: user.id, name: form.name, credit_limit: Number(form.credit_limit),
+    setError('')
+    const fields = {
+      name: form.name, credit_limit: Number(form.credit_limit),
       statement_day: Number(form.statement_day), due_day: Number(form.due_day), note: form.note || null,
-    })
-    setForm(emptyForm); setShowForm(false)
-    await load()
+    }
+    try {
+      if (editingId) {
+        await updateCreditCard(editingId, { ...fields, updated_at: new Date().toISOString() })
+      } else {
+        await createCreditCard({ user_id: user.id, ...fields })
+      }
+      closeForm()
+      await load()
+    } catch (err) {
+      setError('Không lưu được thẻ: ' + (err.message || err))
+    }
   }
 
   async function handleDelete(c) {
@@ -34,11 +69,14 @@ export default function CreditCards() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Thẻ tín dụng</h1>
-        <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Đóng' : '+ Thêm thẻ'}</button>
+        <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm thẻ'}</button>
       </div>
+
+      {error && <div className="card text-sm text-red-600">{error}</div>}
 
       {showForm && (
         <form onSubmit={handleSubmit} className="card grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {editingId && <div className="sm:col-span-2 text-sm font-medium">Sửa thẻ</div>}
           <div className="sm:col-span-2">
             <label className="label">Tên thẻ</label>
             <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -59,7 +97,10 @@ export default function CreditCards() {
             <label className="label">Ghi chú</label>
             <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
-          <div className="sm:col-span-2 flex justify-end"><button className="btn-primary">Lưu</button></div>
+          <div className="sm:col-span-2 flex justify-end gap-3">
+            <button type="button" className="text-sm text-slate-400 hover:text-slate-600" onClick={closeForm}>Hủy</button>
+            <button className="btn-primary">{editingId ? 'Cập nhật' : 'Lưu'}</button>
+          </div>
         </form>
       )}
 
@@ -74,7 +115,13 @@ export default function CreditCards() {
                 <div className={`h-2 rounded-full ${pct > 80 ? 'bg-red-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
               </div>
               <div className="text-xs text-slate-400 mt-2">Khả dụng: {formatVND(c.credit_limit - c.used_balance)}</div>
-              <button className="text-xs text-slate-400 hover:text-red-600 mt-3" onClick={() => handleDelete(c)}>Xóa</button>
+              {c.statement_day && (
+                <div className="text-xs text-slate-400">Chốt sao kê ngày {c.statement_day} · Hạn trả ngày {c.due_day}</div>
+              )}
+              <div className="flex gap-3 text-xs mt-3">
+                <button className="text-slate-400 hover:text-blue-600" onClick={() => handleEdit(c)}>Sửa</button>
+                <button className="text-slate-400 hover:text-red-600" onClick={() => handleDelete(c)}>Xóa</button>
+              </div>
             </div>
           )
         })}

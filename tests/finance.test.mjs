@@ -10,6 +10,7 @@ import {
   computeBnplTotals,
   buildBnplBills,
   findDuplicateDebtGroups,
+  computeBudgetProgress,
 } from '../src/lib/calculations.js'
 import { billOf, billForDate, snapDueDate, billForDueDate } from '../src/lib/shopeeBill.js'
 import {
@@ -139,5 +140,46 @@ describe('Duplicate debt detection', () => {
     ])
     assert.equal(groups.length, 1)
     assert.deepEqual(groups[0].map((d) => d.debt_id), ['1', '2'])
+  })
+})
+
+describe('Budget progress', () => {
+  const month = new Date(2026, 11, 15) // tháng 12/2026
+  const tx = [
+    { type: 'expense', category_id: 'food', amount: 900_000, occurred_at: '2026-12-03T05:00:00Z' },
+    { type: 'credit_card_charge', category_id: 'food', amount: 300_000, occurred_at: '2026-12-10T05:00:00Z' },
+    { type: 'bnpl_charge', category_id: 'shop', amount: 500_000, occurred_at: '2026-12-11T05:00:00Z' },
+    { type: 'transfer', category_id: null, amount: 5_000_000, occurred_at: '2026-12-12T05:00:00Z' },
+    { type: 'credit_card_payment', category_id: null, amount: 1_000_000, occurred_at: '2026-12-12T05:00:00Z' },
+    { type: 'expense', category_id: 'food', amount: 777_000, occurred_at: '2026-11-20T05:00:00Z' }, // tháng trước
+  ]
+
+  it('counts only real expenses in the month and flags status', () => {
+    const budgets = [
+      { id: 'b1', category_id: 'food', period: 'month', period_start: '2026-10-01', amount: 1_000_000 },
+      { id: 'b2', category_id: 'shop', period: 'month', period_start: '2026-12-01', amount: 600_000 },
+      { id: 'b3', category_id: null, period: 'month', period_start: '2026-01-01', amount: 10_000_000 },
+    ]
+    const { items, totalSpent, unbudgetedSpent } = computeBudgetProgress(budgets, tx, month)
+    assert.equal(totalSpent, 1_700_000)
+    assert.equal(unbudgetedSpent, 0)
+    assert.equal(items[0].categoryId, null) // ngân sách tổng đứng đầu
+    const food = items.find((i) => i.categoryId === 'food')
+    assert.equal(food.spent, 1_200_000)
+    assert.equal(food.status, 'over')
+    const shop = items.find((i) => i.categoryId === 'shop')
+    assert.equal(shop.status, 'warning')
+  })
+
+  it('ignores budgets that start after the month and picks the newest active one', () => {
+    const budgets = [
+      { id: 'old', category_id: 'food', period: 'month', period_start: '2026-01-01', amount: 2_000_000 },
+      { id: 'new', category_id: 'food', period: 'month', period_start: '2026-12-01', amount: 1_500_000 },
+      { id: 'future', category_id: 'shop', period: 'month', period_start: '2027-01-01', amount: 100 },
+    ]
+    const { items, unbudgetedSpent } = computeBudgetProgress(budgets, tx, month)
+    assert.equal(items.length, 1)
+    assert.equal(items[0].budget.id, 'new')
+    assert.equal(unbudgetedSpent, 500_000)
   })
 })

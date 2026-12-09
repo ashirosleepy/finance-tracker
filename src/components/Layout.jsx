@@ -26,6 +26,8 @@ function NavIcon({ name }) {
       return <svg {...props}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>
     case 'savings':
       return <svg {...props}><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z" /><path d="M2 9v1c0 1.1.9 2 2 2h1" /></svg>
+    case 'budgets':
+      return <svg {...props}><circle cx="12" cy="12" r="9" /><path d="M12 3v9l6.4 6.4" /></svg>
     case 'reports':
       return <svg {...props}><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
     default:
@@ -43,6 +45,7 @@ const NAV_ITEMS = [
   { to: '/installments', label: 'Trả góp', icon: 'installments' },
   { to: '/recurring', label: 'Khoản phải trả', icon: 'recurring' },
   { to: '/savings', label: 'Tiết kiệm', icon: 'savings' },
+  { to: '/budgets', label: 'Ngân sách', icon: 'budgets' },
   { to: '/reports', label: 'Báo cáo', icon: 'reports' },
   { to: '/settings', label: 'Cài đặt', icon: 'settings' },
 ]

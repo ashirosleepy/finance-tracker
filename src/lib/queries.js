@@ -323,6 +323,13 @@ export async function mergeDuplicateDebts(group) {
 // ---------------------------------------------------------------------------
 // Credit cards
 // ---------------------------------------------------------------------------
+// Bảng gốc (có statement_day, due_day, note) — view credit_card_balances không có các cột này.
+export async function getCreditCards() {
+  const { data, error } = await supabase.from('credit_cards').select('*')
+  if (error) throw error
+  return data
+}
+
 export async function getCreditCardBalances() {
   const { data, error } = await supabase.from('credit_card_balances').select('*')
   if (error) throw error
@@ -424,6 +431,44 @@ export async function updateSavingsGoal(id, patch) {
   const { data, error } = await supabase.from('savings_goals').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
+}
+
+export async function deleteSavingsGoal(id) {
+  const { error } = await supabase.from('savings_goals').delete().eq('id', id)
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Budgets (ngân sách theo tháng)
+// ---------------------------------------------------------------------------
+export async function getBudgets() {
+  const { data, error } = await supabase
+    .from('budgets')
+    .select('*, category:categories(id,name,kind)')
+    .eq('period', 'month')
+    .order('period_start', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export async function createBudget(budget) {
+  const { data, error } = await supabase.from('budgets').insert({ period: 'month', ...budget }).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function updateBudget(id, patch) {
+  const { data, error } = await supabase
+    .from('budgets')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteBudget(id) {
+  const { error } = await supabase.from('budgets').delete().eq('id', id)
+  if (error) throw error
 }
 
 // ---------------------------------------------------------------------------

@@ -15,6 +15,7 @@ const BuyNowPayLater = lazy(() => import('./pages/BuyNowPayLater'))
 const Installments = lazy(() => import('./pages/Installments'))
 const RecurringPayments = lazy(() => import('./pages/RecurringPayments'))
 const Savings = lazy(() => import('./pages/Savings'))
+const Budgets = lazy(() => import('./pages/Budgets'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 
@@ -52,6 +53,7 @@ export default function App() {
                 <Route path="installments" element={<Installments />} />
                 <Route path="recurring" element={<RecurringPayments />} />
                 <Route path="savings" element={<Savings />} />
+                <Route path="budgets" element={<Budgets />} />
                 <Route path="reports" element={<Reports />} />
                 <Route path="settings" element={<Settings />} />
               </Route>

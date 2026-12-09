@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   getAccountBalances, getDebtBalances, getCreditCardBalances,
-  getTransactions, getRecurringPayments, getBnplBalances, getInstallmentPayments,
+  getTransactions, getRecurringPayments, getBnplBalances, getInstallmentPayments, getBudgets, getCategories,
 } from '../lib/queries'
 import {
   computeAssetTotals, computeLiabilityTotals, computeNetWorth,
   totalIncome, totalExpense, startOfWeek, startOfMonth, startOfYear,
-  computeBnplTotals, installmentsDueInMonth, installmentStatus,
+  computeBnplTotals, installmentsDueInMonth, installmentStatus, computeBudgetProgress,
 } from '../lib/calculations'
 import { formatVND, formatDate, ACCOUNT_TYPE_LABELS } from '../lib/formatters'
 import StatCard from '../components/StatCard'
@@ -20,6 +20,8 @@ export default function Dashboard() {
   const [recurring, setRecurring] = useState([])
   const [bnplBalances, setBnplBalances] = useState([])
   const [installments, setInstallments] = useState([]) // các kỳ trả góp CHƯA trả
+  const [budgets, setBudgets] = useState([])
+  const [categories, setCategories] = useState([])
   const [showSensitive, setShowSensitive] = useState(false)
 
   const mask = (value) => (showSensitive ? formatVND(value) : '••••••••')
@@ -35,6 +37,11 @@ export default function Dashboard() {
       setTransactions(tx); setRecurring(rp)
       setBnplBalances(bb); setInstallments(ins)
       setLoading(false)
+      // Ngân sách tải riêng để lỗi ở đây không làm hỏng cả dashboard.
+      try {
+        const [bg, cat] = await Promise.all([getBudgets(), getCategories()])
+        setBudgets(bg); setCategories(cat)
+      } catch { /* bỏ qua */ }
     }
     load()
   }, [])
@@ -67,6 +74,8 @@ export default function Dashboard() {
   const installmentsThisMonth = installmentsDueInMonth(installments, now)
   const overdueInstallments = installments.filter((p) => installmentStatus(p) === 'overdue')
   const soonInstallments = installments.filter((p) => installmentStatus(p) === 'soon')
+  const budgetWarnings = computeBudgetProgress(budgets, transactions, now).items.filter((i) => i.status !== 'ok')
+  const budgetName = (id) => (id ? categories.find((c) => c.id === id)?.name || 'Danh mục' : 'Tổng chi tiêu tháng')
   const limitWarnings = bnplBalances.filter((b) => b.credit_limit > 0 && b.used_balance / b.credit_limit >= 0.8)
 
   if (loading) return <div className="text-brand-400 font-bold animate-pulse text-center py-16">Đang tải dữ liệu... (๑•̀ㅂ•́)و✧</div>
@@ -140,7 +149,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {(upcomingRecurring.length > 0 || dueDebts.length > 0 || overdueDebts.length > 0 || overdueInstallments.length > 0 || soonInstallments.length > 0 || limitWarnings.length > 0) && (
+      {(upcomingRecurring.length > 0 || dueDebts.length > 0 || overdueDebts.length > 0 || overdueInstallments.length > 0 || soonInstallments.length > 0 || limitWarnings.length > 0 || budgetWarnings.length > 0) && (
         <div>
           <h2 className="section-title">Cảnh báo</h2>
           <div className="card space-y-2">
@@ -162,6 +171,13 @@ export default function Dashboard() {
             {soonInstallments.map((p) => (
               <div key={p.id} className="text-sm text-amber-600">
                 ⏰ Trả góp "{p.plan?.name}" kỳ {p.period_no}/{p.plan?.months} đến hạn {formatDate(p.due_date)} — {formatVND(p.amount)}
+              </div>
+            ))}
+            {budgetWarnings.map((i) => (
+              <div key={i.budget.id} className={`text-sm ${i.status === 'over' ? 'text-red-600' : 'text-amber-600'}`}>
+                {i.status === 'over'
+                  ? `⚠ Ngân sách "${budgetName(i.categoryId)}" đã vượt ${formatVND(-i.remaining)} (${i.pct.toFixed(0)}%)`
+                  : `⏰ Ngân sách "${budgetName(i.categoryId)}" đã dùng ${i.pct.toFixed(0)}% — còn ${formatVND(i.remaining)}`}
               </div>
             ))}
             {limitWarnings.map((b) => (
