@@ -57,10 +57,21 @@ export default function Layout() {
       <aside className="sticky top-0 z-20 md:h-screen md:w-64 shrink-0 flex flex-col bg-brand-100 border-b-[4px] md:border-b-0 md:border-r-[4px] border-brand-500 shadow-kawaii dark:bg-slate-900 dark:border-brand-700">
         {/* Thanh tiêu đề cửa sổ (đệm tai thỏ trên điện thoại) */}
         <div className="titlebar safe-top" aria-hidden="true">
-          <span>tai_chinh.exe</span>
+          <span className="leading-none">tai_chinh.exe</span>
           <span className="titlebar-btns">
-            <i className="titlebar-btn">II</i>
-            <i className="titlebar-btn">v</i>
+            <i className="titlebar-btn">
+              <svg viewBox="0 0 8 8" className="w-2.5 h-2.5" fill="currentColor" shapeRendering="crispEdges">
+                <rect x="1" y="1" width="2" height="6" />
+                <rect x="5" y="1" width="2" height="6" />
+              </svg>
+            </i>
+            <i className="titlebar-btn">
+              <svg viewBox="0 0 8 8" className="w-2.5 h-2.5" fill="currentColor" shapeRendering="crispEdges">
+                <rect x="1" y="2" width="6" height="1" />
+                <rect x="2" y="3" width="4" height="1" />
+                <rect x="3" y="4" width="2" height="2" />
+              </svg>
+            </i>
           </span>
         </div>
         <div className="px-3 py-2 md:px-4 md:py-3 flex items-center justify-between gap-2">
@@ -69,8 +80,12 @@ export default function Layout() {
               <Mascot className="w-9 h-9 md:w-10 md:h-10" />
             </span>
             <div className="min-w-0">
-              <div className="font-display leading-none text-xl md:text-2xl text-brand-600 dark:text-brand-300 truncate">
-                Tài chính ✧
+              <div className="font-display leading-none text-xl md:text-2xl text-brand-600 dark:text-brand-300 truncate flex items-center gap-1.5">
+                <span>Tài chính</span>
+                <svg viewBox="0 0 5 5" className="w-3.5 h-3.5 shrink-0 text-brand-400" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+                  <rect x="2" y="0" width="1" height="5" />
+                  <rect x="0" y="2" width="5" height="1" />
+                </svg>
               </div>
               <div className="hidden md:block text-sm text-slate-500 dark:text-slate-400 leading-tight">
                 Sổ thu chi của bạn
@@ -94,7 +109,7 @@ export default function Layout() {
               }
             >
               <NavIcon name={item.icon} />
-              <span>{item.label}</span>
+              <span className="leading-none">{item.label}</span>
             </NavLink>
           ))}
         </nav>

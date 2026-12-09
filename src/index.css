@@ -53,11 +53,12 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
-  padding: 0 6px 0 10px;
+  min-height: 32px;
+  padding: 4px 6px 4px 10px;
   background: #e0525e;
   color: #fff;
   font-size: 1.15rem;
+  line-height: 1;
   border-bottom: 3px solid #fff;
   user-select: none;
 }
@@ -300,8 +301,8 @@ img, svg, canvas, video {
 
 /* Chừa chỗ tai thỏ / thanh điều hướng của điện thoại */
 .safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
-  height: calc(30px + env(safe-area-inset-top, 0px));
+  padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  min-height: calc(32px + env(safe-area-inset-top, 0px));
 }
 .safe-bottom {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
