@@ -4,7 +4,7 @@ import { getBnplBalances, createBnplAccount, deleteBnplAccount, getAccounts } fr
 import { computeBnplTotals } from '../lib/calculations'
 import { SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
 import { formatVND } from '../lib/formatters'
-import BnplBills from './BnplBills'
+import BnplBills from '../components/BnplBills'
 
 const emptyForm = { name: 'Trả sau', credit_limit: '', note: '' }
 const WARN_PCT = 80

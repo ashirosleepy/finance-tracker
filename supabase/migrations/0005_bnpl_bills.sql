@@ -19,21 +19,35 @@ update public.transactions t
   from public.installment_payments ip
  where t.installment_payment_id = ip.id and t.type = 'bnpl_payment';
 
--- Trạng thái đã thanh toán của từng hóa đơn (tạo khi thanh toán).
-create table public.bnpl_bills (
-  id               uuid primary key default gen_random_uuid(),
-  user_id          uuid not null references auth.users(id) on delete cascade,
-  bnpl_account_id  uuid not null references public.bnpl_accounts(id) on delete cascade,
-  bill_month       date not null,              -- ngày 1 của tháng chốt hóa đơn
-  due_date         date,                       -- ghi đè hạn trả nếu Shopee lệch (vd 10 -> 11)
-  paid_at          timestamptz,
-  transaction_id   uuid references public.transactions(id) on delete set null,
-  unique (bnpl_account_id, bill_month)
+-- Hóa đơn ĐÃ THANH TOÁN (mỗi hạn mức, mỗi tháng chốt tối đa một dòng; tạo khi bấm thanh toán).
+-- Khớp với code (src/lib/queries.js -> payBill dùng bill_key) và với database đang chạy.
+-- (Gộp từ file nháp bnpl_bills_migration.sql trước đây.)
+create table if not exists public.bnpl_bills (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  bnpl_account_id uuid not null references public.bnpl_accounts(id) on delete cascade,
+  bill_key        text not null check (bill_key ~ '^\d{4}-(0[1-9]|1[0-2])$'),  -- 'YYYY-MM' của tháng chốt
+  paid_at         timestamptz not null default now(),
+  paid_amount     numeric not null check (paid_amount > 0),
+  transaction_id  uuid references public.transactions(id) on delete set null,
+  created_at      timestamptz not null default now(),
+  unique (bnpl_account_id, bill_key)
 );
 
 alter table public.bnpl_bills enable row level security;
-create policy "own rows" on public.bnpl_bills
+drop policy if exists "bnpl_bills_own" on public.bnpl_bills;
+create policy "bnpl_bills_own" on public.bnpl_bills
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Chỉ cần khi NÂNG CẤP database đã có dữ liệu từ trước 0005 (cài mới thì bỏ qua):
+-- đưa hạn các kỳ trả góp cũ về ngày 10 (ngày <= 10 -> ngày 10 cùng tháng, > 10 -> ngày 10 tháng sau).
+-- update public.bnpl_accounts set statement_day = 24, due_day = 10;
+-- update public.installment_payments
+--    set due_date = (make_date(extract(year from due_date)::int, extract(month from due_date)::int, 10)
+--      + case when extract(day from due_date) > 10 then interval '1 month' else interval '0' end)::date;
+-- update public.installment_plans
+--    set first_due_date = (make_date(extract(year from first_due_date)::int, extract(month from first_due_date)::int, 10)
+--      + case when extract(day from first_due_date) > 10 then interval '1 month' else interval '0' end)::date;
 
 -- Xoá giao dịch thanh toán -> kỳ góp quay về "chưa trả" và hóa đơn quay về "chưa thanh toán".
 create or replace function public.reset_installment_on_tx_delete()

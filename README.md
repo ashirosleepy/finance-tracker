@@ -8,20 +8,25 @@ Supabase (Auth + PostgreSQL + Row Level Security) ở backend, host miễn phí 
 ```
 finance-tracker/
 ├── supabase/
-│   ├── migrations/0001_init.sql   # toàn bộ schema, view tính số dư, RLS policy
+│   ├── migrations/                # 0001 → 0007, chạy lần lượt theo số (xem mục 2)
 │   └── seed.sql                   # dữ liệu mẫu để kiểm thử
 ├── public/
-│   └── 404.html                   # cho phép routing hoạt động đúng trên GitHub Pages
+│   ├── 404.html                   # cho phép routing hoạt động đúng trên GitHub Pages
+│   ├── manifest.webmanifest       # cài web như app trên điện thoại (PWA)
+│   └── sw.js                      # service worker: chỉ lưu giao diện, không lưu dữ liệu tài chính
 ├── src/
 │   ├── components/                # Layout, form, table, các UI dùng chung
 │   ├── context/AuthContext.jsx    # quản lý session đăng nhập
 │   ├── lib/
 │   │   ├── queries.js             # toàn bộ lệnh gọi Supabase (data access layer)
-│   │   ├── calculations.js        # công thức tài sản / nợ / net worth / dự báo
+│   │   ├── calculations.js        # công thức tài sản / nợ / net worth / dự báo / ngân sách / nhắc hạn
+│   │   ├── alerts.js              # gom cảnh báo cho chuông thông báo
+│   │   ├── shopeeBill.js          # quy tắc kỳ hóa đơn Shopee trả sau
 │   │   └── formatters.js          # định dạng tiền tệ, ngày tháng, nhãn hiển thị
 │   ├── pages/                     # 1 file cho mỗi trang trong menu
 │   ├── App.jsx                    # định tuyến (routing)
 │   └── main.jsx                   # entry point
+├── tests/finance.test.mjs         # kiểm thử các công thức (npm test)
 ├── .env.example
 └── vite.config.js
 ```
@@ -34,8 +39,21 @@ giao dịch → số dư tự cập nhật đúng, không cần logic đồng b�
 ## 2. Tạo project Supabase
 
 1. Vào [supabase.com](https://supabase.com) → tạo project mới (free tier).
-2. Vào **SQL Editor** → dán toàn bộ nội dung `supabase/migrations/0001_init.sql` → chạy (Run).
-   Đây là bước tạo toàn bộ bảng, enum, view và bật Row Level Security.
+2. Vào **SQL Editor** → chạy **lần lượt từng file** trong `supabase/migrations/` theo đúng thứ tự
+   (dán nội dung một file → Run → xong mới sang file tiếp):
+
+   | File | Nội dung |
+   |---|---|
+   | `0001_init.sql` | toàn bộ bảng, enum, view tính số dư, Row Level Security |
+   | `0002_add_affects_balance.sql` | tùy chọn giao dịch không ảnh hưởng số dư |
+   | `0003_add_bnpl_enum_values.sql` | thêm loại giao dịch trả sau — **phải chạy riêng một lần**, xong rồi mới chạy 0004 (Postgres không cho dùng giá trị enum mới trong cùng lần chạy) |
+   | `0004_add_bnpl_installments.sql` | Shopee trả sau + kế hoạch trả góp |
+   | `0005_bnpl_bills.sql` | hóa đơn trả sau theo kỳ |
+   | `0006_transaction_templates.sql` | mẫu giao dịch hay dùng |
+   | `0007_security_fixes.sql` | cho các view số dư tuân theo RLS + sửa cảnh báo bảo mật |
+
+   Sau khi chạy xong, vào **Advisors → Security Advisor** kiểm tra không còn lỗi đỏ. Nên bật thêm
+   **Authentication → Leaked password protection**.
 3. Vào **Project Settings → API** → copy `Project URL` và `anon public` key.
 
 ## 3. Kết nối Supabase với frontend
@@ -91,8 +109,8 @@ và chuyển tiền vào tài khoản tiết kiệm.
    ```bash
    npm run deploy
    ```
-   Lệnh này build project (`vite build`) và đẩy thư mục `dist/` lên nhánh `gh-pages`
-   (nhờ package `gh-pages` đã có sẵn trong `package.json`).
+   Lệnh này tự build lại project (`predeploy` → `vite build`) rồi đẩy thư mục `dist/` lên nhánh
+   `gh-pages` (nhờ package `gh-pages` đã có sẵn trong `package.json`).
 5. Vào repo trên GitHub → **Settings → Pages** → Source chọn nhánh `gh-pages`, thư mục `/ (root)`.
 6. Sau vài phút, trang sẽ chạy tại `https://<username>.github.io/finance-tracker/`.
 
@@ -105,11 +123,15 @@ dữ liệu, không phải việc giấu key.
 ## 6. Cập nhật website sau mỗi lần sửa code
 
 ```bash
+npm test                 # kiểm tra các công thức tính tiền
 git add .
 git commit -m "Mô tả thay đổi"
 git push
-npm run deploy
+npm run deploy           # tự build lại rồi đẩy lên GitHub Pages
 ```
+
+Nếu đã cài web như app trên điện thoại: bản mới tự được tải khi mở app có mạng; nếu chưa thấy,
+đóng hẳn app rồi mở lại.
 
 `npm run deploy` luôn build lại từ code mới nhất và ghi đè nhánh `gh-pages` — không cần thao tác
 gì thêm trên GitHub. Dữ liệu tài chính của bạn nằm hoàn toàn trên Supabase (không nằm trong code),
