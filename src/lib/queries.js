@@ -3,9 +3,48 @@ import { localISO, parseAmountSearch } from './calculations'
 import { billForDate, billForDueDate, addBillMonths } from './shopeeBill'
 
 // ---------------------------------------------------------------------------
+// Cache ngắn hạn cho các truy vấn đọc: chuyển qua lại giữa các trang (và chuông thông
+// báo tải lại khi đổi trang) không phải hỏi lại Supabase liên tục. Mọi hàm ghi dữ liệu
+// (create/update/delete/...) gọi invalidateCache() nên vừa sửa xong là thấy ngay.
+// ---------------------------------------------------------------------------
+const CACHE_TTL_MS = 20_000
+const cache = new Map()
+
+function cached(name, args, fn) {
+  const key = name + ':' + JSON.stringify(args)
+  const hit = cache.get(key)
+  let promise
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+    promise = hit.promise
+  } else {
+    promise = fn()
+    cache.set(key, { at: Date.now(), promise })
+    promise.catch(() => { if (cache.get(key)?.promise === promise) cache.delete(key) }) // lỗi thì không giữ
+  }
+  // Trả bản sao nông để trang nào lỡ sửa mảng cũng không làm hỏng dữ liệu trong cache.
+  return promise.then((d) => (Array.isArray(d) ? [...d] : d))
+}
+
+export function invalidateCache() {
+  cache.clear()
+}
+
+// Hàm ghi: xóa cache trước VÀ sau khi ghi, để lần đọc nào chen vào giữa cũng không giữ dữ liệu cũ.
+function mutation(fn) {
+  return async (...args) => {
+    invalidateCache()
+    try { return await fn(...args) } finally { invalidateCache() }
+  }
+}
+
+// Đổi tài khoản / đăng xuất -> bỏ hết dữ liệu cũ.
+supabase.auth.onAuthStateChange(() => invalidateCache())
+
+
+// ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
-export async function getAccounts() {
+async function getAccountsUncached() {
   const { data, error } = await supabase.from('accounts').select('*').order('created_at')
   if (error) throw error
   return data
@@ -15,7 +54,7 @@ export async function getAccounts() {
 // never from a stored column. The view doesn't carry every column on
 // `accounts` (e.g. account_number, note), so merge those in from the base
 // table — otherwise the edit form for an account loses them on save.
-export async function getAccountBalances() {
+async function getAccountBalancesUncached() {
   const [{ data: balances, error: balErr }, { data: accounts, error: accErr }] = await Promise.all([
     supabase.from('account_balances').select('*'),
     supabase.from('accounts').select('id, account_number, note'),
@@ -32,19 +71,19 @@ export async function getAccountBalances() {
   })
 }
 
-export async function createAccount(account) {
+async function createAccountUncached(account) {
   const { data, error } = await supabase.from('accounts').insert(account).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateAccount(id, patch) {
+async function updateAccountUncached(id, patch) {
   const { data, error } = await supabase.from('accounts').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteAccount(id) {
+async function deleteAccountUncached(id) {
   const { error } = await supabase.from('accounts').delete().eq('id', id)
   if (error) throw error
 }
@@ -63,14 +102,14 @@ const DEFAULT_CATEGORIES = [
   ['Thu nhập khác', 'income'],
 ]
 
-export async function getCategories() {
+async function getCategoriesUncached() {
   const { data, error } = await supabase.from('categories').select('*').order('name')
   if (error) throw error
   return data
 }
 
 // Call once after first login so the user has a starting set of categories.
-export async function ensureDefaultCategories(userId) {
+async function ensureDefaultCategoriesUncached(userId) {
   const existing = await getCategories()
   if (existing.length > 0) return existing
   const rows = DEFAULT_CATEGORIES.map(([name, kind]) => ({
@@ -81,19 +120,19 @@ export async function ensureDefaultCategories(userId) {
   return data
 }
 
-export async function createCategory(category) {
+async function createCategoryUncached(category) {
   const { data, error } = await supabase.from('categories').insert(category).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateCategory(id, patch) {
+async function updateCategoryUncached(id, patch) {
   const { data, error } = await supabase.from('categories').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteCategory(id) {
+async function deleteCategoryUncached(id) {
   const { error } = await supabase.from('categories').delete().eq('id', id)
   if (error) throw error
 }
@@ -102,7 +141,7 @@ export async function deleteCategory(id) {
 // Transactions
 // ---------------------------------------------------------------------------
 // filters: { fromDate, toDate, type, categoryId, accountId, debtId, creditCardId, bnplAccountId, search, limit, offset }
-export async function getTransactions(filters = {}) {
+async function getTransactionsUncached(filters = {}) {
   let query = supabase
     .from('transactions')
     .select('*, category:categories(id,name,kind), from_account:accounts!transactions_from_account_id_fkey(id,name), to_account:accounts!transactions_to_account_id_fkey(id,name)')
@@ -144,7 +183,7 @@ export async function getTransactions(filters = {}) {
   return data
 }
 
-export async function createTransaction(tx) {
+async function createTransactionUncached(tx) {
   const { data, error } = await supabase.from('transactions').insert(tx).select().single()
   if (error) throw error
   return data
@@ -153,7 +192,7 @@ export async function createTransaction(tx) {
 // Lấy TẤT CẢ giao dịch khớp bộ lọc. Supabase/PostgREST mặc định chỉ trả tối đa 1000 dòng
 // mỗi lần, nên phải phân trang — nếu không file sao lưu sẽ bị cắt cụt âm thầm.
 const TX_PAGE_SIZE = 1000
-export async function getAllTransactions(filters = {}) {
+async function getAllTransactionsUncached(filters = {}) {
   const all = []
   for (let offset = 0; ; offset += TX_PAGE_SIZE) {
     const page = await getTransactions({ ...filters, limit: TX_PAGE_SIZE, offset })
@@ -178,14 +217,14 @@ export async function getTransactionsByIds(ids) {
 }
 
 // Thêm nhiều giao dịch trong một lần gọi (import số lượng lớn).
-export async function createTransactions(rows) {
+async function createTransactionsUncached(rows) {
   if (!rows || rows.length === 0) return []
   const { data, error } = await supabase.from('transactions').insert(rows).select()
   if (error) throw error
   return data
 }
 
-export async function updateTransaction(id, patch) {
+async function updateTransactionUncached(id, patch) {
   const { data, error } = await supabase.from('transactions').update(patch).eq('id', id).select().single()
   if (error) throw error
 
@@ -201,7 +240,7 @@ export async function updateTransaction(id, patch) {
   return data
 }
 
-export async function deleteTransaction(id) {
+async function deleteTransactionUncached(id) {
   const { error } = await supabase.from('transactions').delete().eq('id', id)
   if (error) throw error
 }
@@ -209,25 +248,25 @@ export async function deleteTransaction(id) {
 // ---------------------------------------------------------------------------
 // Debts
 // ---------------------------------------------------------------------------
-export async function getDebtBalances() {
+async function getDebtBalancesUncached() {
   const { data, error } = await supabase.from('debt_balances').select('*').order('due_date')
   if (error) throw error
   return data
 }
 
-export async function createDebt(debt) {
+async function createDebtUncached(debt) {
   const { data, error } = await supabase.from('debts').insert(debt).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateDebt(id, patch) {
+async function updateDebtUncached(id, patch) {
   const { data, error } = await supabase.from('debts').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteDebt(id) {
+async function deleteDebtUncached(id) {
   const { error } = await supabase.from('debts').delete().eq('id', id)
   if (error) throw error
 }
@@ -240,7 +279,7 @@ export async function getDebtPayments(debtId) {
 }
 
 // Records a repayment AND the matching cash-movement transaction together.
-export async function recordDebtPayment({ userId, debt, amount, accountId, note }) {
+async function recordDebtPaymentUncached({ userId, debt, amount, accountId, note }) {
   const { error: payErr } = await supabase.from('debt_payments').insert({
     user_id: userId, debt_id: debt.debt_id, amount, note,
   })
@@ -264,7 +303,7 @@ export async function recordDebtPayment({ userId, debt, amount, accountId, note 
 
 // Adds principal to an existing debt ("nợ thêm" / "cho mượn thêm") and optionally
 // records the matching cash-movement transaction. Rolls back principal if tx fails.
-export async function addDebtPrincipal({ userId, debt, amount, accountId, note }) {
+async function addDebtPrincipalUncached({ userId, debt, amount, accountId, note }) {
   const prevPrincipal = Number(debt.principal_amount)
   const nextPrincipal = prevPrincipal + Number(amount)
   const { error: updErr } = await supabase
@@ -297,7 +336,7 @@ export async function addDebtPrincipal({ userId, debt, amount, accountId, note }
 // Merges 2+ debt records for the same person & direction into the first record:
 // moves all debt_payments and transactions to the target debt, sums principal_amount,
 // then deletes the redundant debt rows.
-export async function mergeDuplicateDebts(group) {
+async function mergeDuplicateDebtsUncached(group) {
   if (!group || group.length < 2) return
   const [target, ...others] = group
   const otherIds = others.map((d) => d.debt_id)
@@ -332,31 +371,31 @@ export async function mergeDuplicateDebts(group) {
 // Credit cards
 // ---------------------------------------------------------------------------
 // Bảng gốc (có statement_day, due_day, note) — view credit_card_balances không có các cột này.
-export async function getCreditCards() {
+async function getCreditCardsUncached() {
   const { data, error } = await supabase.from('credit_cards').select('*')
   if (error) throw error
   return data
 }
 
-export async function getCreditCardBalances() {
+async function getCreditCardBalancesUncached() {
   const { data, error } = await supabase.from('credit_card_balances').select('*')
   if (error) throw error
   return data
 }
 
-export async function createCreditCard(card) {
+async function createCreditCardUncached(card) {
   const { data, error } = await supabase.from('credit_cards').insert(card).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateCreditCard(id, patch) {
+async function updateCreditCardUncached(id, patch) {
   const { data, error } = await supabase.from('credit_cards').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteCreditCard(id) {
+async function deleteCreditCardUncached(id) {
   const { error } = await supabase.from('credit_cards').delete().eq('id', id)
   if (error) throw error
 }
@@ -364,7 +403,7 @@ export async function deleteCreditCard(id) {
 // ---------------------------------------------------------------------------
 // Recurring payments
 // ---------------------------------------------------------------------------
-export async function getRecurringPayments() {
+async function getRecurringPaymentsUncached() {
   const { data, error } = await supabase
     .from('recurring_payments').select('*, account:accounts(name), category:categories(name)')
     .order('next_due_date')
@@ -372,19 +411,19 @@ export async function getRecurringPayments() {
   return data
 }
 
-export async function createRecurringPayment(rp) {
+async function createRecurringPaymentUncached(rp) {
   const { data, error } = await supabase.from('recurring_payments').insert(rp).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateRecurringPayment(id, patch) {
+async function updateRecurringPaymentUncached(id, patch) {
   const { data, error } = await supabase.from('recurring_payments').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteRecurringPayment(id) {
+async function deleteRecurringPaymentUncached(id) {
   const { error } = await supabase.from('recurring_payments').delete().eq('id', id)
   if (error) throw error
 }
@@ -404,7 +443,7 @@ export function computeNextDueDate(currentDue, frequency, intervalDays) {
 
 // Marks a recurring payment as paid today: creates the expense transaction
 // and advances next_due_date, in one call.
-export async function markRecurringPaymentPaid(userId, rp) {
+async function markRecurringPaymentPaidUncached(userId, rp) {
   const { error: txErr } = await supabase.from('transactions').insert({
     user_id: userId,
     type: 'expense',
@@ -423,25 +462,25 @@ export async function markRecurringPaymentPaid(userId, rp) {
 // ---------------------------------------------------------------------------
 // Savings goals
 // ---------------------------------------------------------------------------
-export async function getSavingsGoals() {
+async function getSavingsGoalsUncached() {
   const { data, error } = await supabase.from('savings_goals').select('*, account:accounts(name, opening_balance)')
   if (error) throw error
   return data
 }
 
-export async function createSavingsGoal(goal) {
+async function createSavingsGoalUncached(goal) {
   const { data, error } = await supabase.from('savings_goals').insert(goal).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateSavingsGoal(id, patch) {
+async function updateSavingsGoalUncached(id, patch) {
   const { data, error } = await supabase.from('savings_goals').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteSavingsGoal(id) {
+async function deleteSavingsGoalUncached(id) {
   const { error } = await supabase.from('savings_goals').delete().eq('id', id)
   if (error) throw error
 }
@@ -449,7 +488,7 @@ export async function deleteSavingsGoal(id) {
 // ---------------------------------------------------------------------------
 // Budgets (ngân sách theo tháng)
 // ---------------------------------------------------------------------------
-export async function getBudgets() {
+async function getBudgetsUncached() {
   const { data, error } = await supabase
     .from('budgets')
     .select('*, category:categories(id,name,kind)')
@@ -459,13 +498,13 @@ export async function getBudgets() {
   return data
 }
 
-export async function createBudget(budget) {
+async function createBudgetUncached(budget) {
   const { data, error } = await supabase.from('budgets').insert({ period: 'month', ...budget }).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateBudget(id, patch) {
+async function updateBudgetUncached(id, patch) {
   const { data, error } = await supabase
     .from('budgets')
     .update({ ...patch, updated_at: new Date().toISOString() })
@@ -474,7 +513,7 @@ export async function updateBudget(id, patch) {
   return data
 }
 
-export async function deleteBudget(id) {
+async function deleteBudgetUncached(id) {
   const { error } = await supabase.from('budgets').delete().eq('id', id)
   if (error) throw error
 }
@@ -491,25 +530,25 @@ export async function getNetWorthSummary() {
 // ---------------------------------------------------------------------------
 // Shopee trả sau (BNPL) — hạn mức
 // ---------------------------------------------------------------------------
-export async function getBnplBalances() {
+async function getBnplBalancesUncached() {
   const { data, error } = await supabase.from('bnpl_balances').select('*').order('name')
   if (error) throw error
   return data
 }
 
-export async function createBnplAccount(account) {
+async function createBnplAccountUncached(account) {
   const { data, error } = await supabase.from('bnpl_accounts').insert(account).select().single()
   if (error) throw error
   return data
 }
 
-export async function updateBnplAccount(id, patch) {
+async function updateBnplAccountUncached(id, patch) {
   const { data, error } = await supabase.from('bnpl_accounts').update(patch).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteBnplAccount(id) {
+async function deleteBnplAccountUncached(id) {
   const { error } = await supabase.from('bnpl_accounts').delete().eq('id', id)
   if (error) throw error
 }
@@ -526,7 +565,7 @@ export function addMonthsISO(iso, n) {
   return localISO(target)
 }
 
-export async function getInstallmentPlans() {
+async function getInstallmentPlansUncached() {
   const { data, error } = await supabase
     .from('installment_plan_summary').select('*')
     .order('next_due_date', { ascending: true, nullsFirst: false })
@@ -535,7 +574,7 @@ export async function getInstallmentPlans() {
 }
 
 // opts: { planId, unpaidOnly }
-export async function getInstallmentPayments({ planId, unpaidOnly } = {}) {
+async function getInstallmentPaymentsUncached({ planId, unpaidOnly } = {}) {
   let query = supabase
     .from('installment_payments')
     .select('*, plan:installment_plans(id,name,months,bnpl_account_id)')
@@ -551,7 +590,7 @@ export async function getInstallmentPayments({ planId, unpaidOnly } = {}) {
 // Kỳ 1 nằm trong hóa đơn chứa ngày mua (hạn trả ngày 10 tháng sau ngày chốt), các kỳ sau mỗi
 // tháng một hóa đơn. firstDueDate (nếu có) được đưa về ngày 10 gần nhất phía sau.
 // Phần dư do làm tròn dồn vào kỳ cuối.
-export async function createInstallmentPlan({
+async function createInstallmentPlanUncached({
   userId, bnplAccountId, name, totalAmount, months, feeTotal = 0,
   firstDueDate, occurredAt, categoryId = null, note = null,
 }) {
@@ -613,7 +652,7 @@ export async function getBnplBills(bnplAccountId) {
 // Thanh toán cả hóa đơn: 1 giao dịch bnpl_payment trừ tiền tài khoản thật,
 // 1 dòng bnpl_bills đánh dấu đã trả, và đánh dấu các kỳ trả góp trong hóa đơn là đã trả.
 // bill = một phần tử của buildBnplBills(). Lỗi ở bước nào thì hoàn tác các bước trước.
-export async function payBill({ userId, account, bill, accountId }) {
+async function payBillUncached({ userId, account, bill, accountId }) {
   if (bill.paid || bill.payable <= 0) throw new Error('Hóa đơn này không còn khoản nào cần thanh toán.')
   const installmentIds = bill.items.filter((i) => i.kind === 'installment' && !i.paid).map((i) => i.refId)
   const paidAt = new Date().toISOString()
@@ -648,7 +687,7 @@ export async function payBill({ userId, account, bill, accountId }) {
 }
 
 // Xoá kế hoạch kèm mọi giao dịch liên quan (mua + các kỳ đã trả) để số dư/hạn mức về đúng.
-export async function deleteInstallmentPlan(planId) {
+async function deleteInstallmentPlanUncached(planId) {
   const { error: txErr } = await supabase.from('transactions').delete().eq('installment_plan_id', planId)
   if (txErr) throw txErr
   const { error } = await supabase.from('installment_plans').delete().eq('id', planId)
@@ -696,7 +735,7 @@ export async function pruneNotifications() {
 // ---------------------------------------------------------------------------
 // Transaction templates (mẫu giao dịch hay dùng) — cần chạy migration 0006
 // ---------------------------------------------------------------------------
-export async function getTransactionTemplates() {
+async function getTransactionTemplatesUncached() {
   const { data, error } = await supabase
     .from('transaction_templates').select('*')
     .order('sort_order').order('created_at')
@@ -704,13 +743,86 @@ export async function getTransactionTemplates() {
   return data
 }
 
-export async function createTransactionTemplate(row) {
+async function createTransactionTemplateUncached(row) {
   const { data, error } = await supabase.from('transaction_templates').insert(row).select().single()
   if (error) throw error
   return data
 }
 
-export async function deleteTransactionTemplate(id) {
+async function deleteTransactionTemplateUncached(id) {
   const { error } = await supabase.from('transaction_templates').delete().eq('id', id)
   if (error) throw error
+}
+
+// Các hàm ghi (xóa cache trước và sau khi ghi).
+export const createAccount = mutation(createAccountUncached)
+export const updateAccount = mutation(updateAccountUncached)
+export const deleteAccount = mutation(deleteAccountUncached)
+export const ensureDefaultCategories = mutation(ensureDefaultCategoriesUncached)
+export const createCategory = mutation(createCategoryUncached)
+export const updateCategory = mutation(updateCategoryUncached)
+export const deleteCategory = mutation(deleteCategoryUncached)
+export const createTransaction = mutation(createTransactionUncached)
+export const createTransactions = mutation(createTransactionsUncached)
+export const updateTransaction = mutation(updateTransactionUncached)
+export const deleteTransaction = mutation(deleteTransactionUncached)
+export const createDebt = mutation(createDebtUncached)
+export const updateDebt = mutation(updateDebtUncached)
+export const deleteDebt = mutation(deleteDebtUncached)
+export const recordDebtPayment = mutation(recordDebtPaymentUncached)
+export const addDebtPrincipal = mutation(addDebtPrincipalUncached)
+export const mergeDuplicateDebts = mutation(mergeDuplicateDebtsUncached)
+export const createCreditCard = mutation(createCreditCardUncached)
+export const updateCreditCard = mutation(updateCreditCardUncached)
+export const deleteCreditCard = mutation(deleteCreditCardUncached)
+export const createRecurringPayment = mutation(createRecurringPaymentUncached)
+export const updateRecurringPayment = mutation(updateRecurringPaymentUncached)
+export const deleteRecurringPayment = mutation(deleteRecurringPaymentUncached)
+export const markRecurringPaymentPaid = mutation(markRecurringPaymentPaidUncached)
+export const createSavingsGoal = mutation(createSavingsGoalUncached)
+export const updateSavingsGoal = mutation(updateSavingsGoalUncached)
+export const deleteSavingsGoal = mutation(deleteSavingsGoalUncached)
+export const createBudget = mutation(createBudgetUncached)
+export const updateBudget = mutation(updateBudgetUncached)
+export const deleteBudget = mutation(deleteBudgetUncached)
+export const createBnplAccount = mutation(createBnplAccountUncached)
+export const updateBnplAccount = mutation(updateBnplAccountUncached)
+export const deleteBnplAccount = mutation(deleteBnplAccountUncached)
+export const createInstallmentPlan = mutation(createInstallmentPlanUncached)
+export const payBill = mutation(payBillUncached)
+export const deleteInstallmentPlan = mutation(deleteInstallmentPlanUncached)
+export const createTransactionTemplate = mutation(createTransactionTemplateUncached)
+export const deleteTransactionTemplate = mutation(deleteTransactionTemplateUncached)
+
+// Các hàm đọc có cache (định nghĩa gốc ở trên, tên ...Uncached).
+export const getAccounts = (...args) => cached('getAccounts', args, () => getAccountsUncached(...args))
+export const getAccountBalances = (...args) => cached('getAccountBalances', args, () => getAccountBalancesUncached(...args))
+export const getCategories = (...args) => cached('getCategories', args, () => getCategoriesUncached(...args))
+export const getDebtBalances = (...args) => cached('getDebtBalances', args, () => getDebtBalancesUncached(...args))
+export const getCreditCards = (...args) => cached('getCreditCards', args, () => getCreditCardsUncached(...args))
+export const getCreditCardBalances = (...args) => cached('getCreditCardBalances', args, () => getCreditCardBalancesUncached(...args))
+export const getRecurringPayments = (...args) => cached('getRecurringPayments', args, () => getRecurringPaymentsUncached(...args))
+export const getSavingsGoals = (...args) => cached('getSavingsGoals', args, () => getSavingsGoalsUncached(...args))
+export const getBudgets = (...args) => cached('getBudgets', args, () => getBudgetsUncached(...args))
+export const getBnplBalances = (...args) => cached('getBnplBalances', args, () => getBnplBalancesUncached(...args))
+export const getInstallmentPlans = (...args) => cached('getInstallmentPlans', args, () => getInstallmentPlansUncached(...args))
+export const getInstallmentPayments = (...args) => cached('getInstallmentPayments', args, () => getInstallmentPaymentsUncached(...args))
+export const getTransactionTemplates = (...args) => cached('getTransactionTemplates', args, () => getTransactionTemplatesUncached(...args))
+export const getTransactions = (...args) => cached('getTransactions', args, () => getTransactionsUncached(...args))
+export const getAllTransactions = (...args) => cached('getAllTransactions', args, () => getAllTransactionsUncached(...args))
+
+// ---------------------------------------------------------------------------
+// Thu/chi tuần-tháng-năm cộng sẵn trên Postgres (migration 0008: hàm period_totals)
+// ---------------------------------------------------------------------------
+export async function getPeriodTotals({ weekStart, monthStart, yearStart, now = new Date() }) {
+  const { data, error } = await supabase.rpc('period_totals', {
+    p_week_start: weekStart.toISOString(),
+    p_month_start: monthStart.toISOString(),
+    p_year_start: yearStart.toISOString(),
+    p_now: now.toISOString(),
+  })
+  if (error) throw error
+  const out = { week: { income: 0, expense: 0 }, month: { income: 0, expense: 0 }, year: { income: 0, expense: 0 } }
+  for (const row of data || []) out[row.period] = { income: Number(row.income) || 0, expense: Number(row.expense) || 0 }
+  return out
 }

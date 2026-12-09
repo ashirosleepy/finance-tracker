@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
   getAllTransactions, getTransactionsByIds, createTransaction, createTransactions, updateTransaction,
   getAccounts, createAccount,
 } from '../lib/queries'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 function csvEscape(value) {
   const s = String(value ?? '')
@@ -45,7 +47,7 @@ export default function Settings() {
   const fileInputRef = useRef()
 
   async function load() { setCategories(await getCategories()) }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   const expenseCategories = useMemo(() => categories.filter((c) => c.kind === 'expense'), [categories])
   const incomeCategories = useMemo(() => categories.filter((c) => c.kind === 'income'), [categories])
@@ -397,6 +399,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-8 max-w-2xl">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <h1 className="page-title">Cài đặt</h1>
 
       <div className="card space-y-4">

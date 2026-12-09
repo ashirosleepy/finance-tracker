@@ -8,7 +8,7 @@ Supabase (Auth + PostgreSQL + Row Level Security) ở backend, host miễn phí 
 ```
 finance-tracker/
 ├── supabase/
-│   ├── migrations/                # 0001 → 0007, chạy lần lượt theo số (xem mục 2)
+│   ├── migrations/                # 0001 → 0008, chạy lần lượt theo số (xem mục 2)
 │   └── seed.sql                   # dữ liệu mẫu để kiểm thử
 ├── public/
 │   ├── 404.html                   # cho phép routing hoạt động đúng trên GitHub Pages
@@ -27,6 +27,7 @@ finance-tracker/
 │   ├── App.jsx                    # định tuyến (routing)
 │   └── main.jsx                   # entry point
 ├── tests/finance.test.mjs         # kiểm thử các công thức (npm test)
+├── e2e/                           # test luồng thao tác bằng Playwright (npm run e2e)
 ├── .env.example
 └── vite.config.js
 ```
@@ -51,6 +52,7 @@ giao dịch → số dư tự cập nhật đúng, không cần logic đồng b�
    | `0005_bnpl_bills.sql` | hóa đơn trả sau theo kỳ |
    | `0006_transaction_templates.sql` | mẫu giao dịch hay dùng |
    | `0007_security_fixes.sql` | cho các view số dư tuân theo RLS + sửa cảnh báo bảo mật |
+   | `0008_period_totals.sql` | hàm cộng thu/chi tuần-tháng-năm cho Dashboard |
 
    Sau khi chạy xong, vào **Advisors → Security Advisor** kiểm tra không còn lỗi đỏ. Nên bật thêm
    **Authentication → Leaked password protection**.
@@ -105,37 +107,53 @@ và chuyển tiền vào tài khoản tiết kiệm.
    git remote add origin https://github.com/<username>/finance-tracker.git
    git push -u origin main
    ```
-4. Deploy:
-   ```bash
-   npm run deploy
-   ```
-   Lệnh này tự build lại project (`predeploy` → `vite build`) rồi đẩy thư mục `dist/` lên nhánh
-   `gh-pages` (nhờ package `gh-pages` đã có sẵn trong `package.json`).
+4. Thêm 2 secret cho GitHub Actions: repo → **Settings → Secrets and variables → Actions** →
+   `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY` (cùng giá trị như trong `.env`).
 5. Vào repo trên GitHub → **Settings → Pages** → Source chọn nhánh `gh-pages`, thư mục `/ (root)`.
-6. Sau vài phút, trang sẽ chạy tại `https://<username>.github.io/finance-tracker/`.
+6. Từ đó, **mỗi lần push lên `main` là tự deploy**: workflow `.github/workflows/deploy.yml` chạy
+   `npm run lint` → `npm test` → `npm run build` → đẩy `dist/` lên nhánh `gh-pages`. Bước nào hỏng
+   thì dừng và trang web giữ nguyên bản cũ. Xem kết quả ở tab **Actions** của repo.
+7. Sau 1–2 phút, trang sẽ chạy tại `https://<username>.github.io/finance-tracker/`.
 
-**Lưu ý:** biến môi trường `.env` không được đẩy lên GitHub Pages (vì đó là static hosting, không
-có server). Khi chạy `npm run deploy`, Vite sẽ nhúng giá trị `.env` **tại thời điểm build** vào
-file JS — nghĩa là URL/anon key của Supabase sẽ nằm trong mã nguồn JS công khai. Điều này **an
-toàn** vì `anon key` được thiết kế để lộ ra frontend — chính Row Level Security mới là lớp bảo vệ
-dữ liệu, không phải việc giấu key.
+**Lưu ý:** biến môi trường không nằm trên GitHub Pages (static hosting, không có server). Lúc build,
+Vite nhúng URL/anon key của Supabase vào file JS công khai. Điều này **an toàn** vì `anon key` được
+thiết kế để lộ ra frontend — chính Row Level Security mới là lớp bảo vệ dữ liệu, không phải việc
+giấu key.
 
 ## 6. Cập nhật website sau mỗi lần sửa code
 
 ```bash
+npm run lint             # kiểm tra lỗi code (ESLint)
 npm test                 # kiểm tra các công thức tính tiền
+npm run e2e              # (tùy chọn) test luồng thao tác trên máy, xem mục 6b
 git add .
 git commit -m "Mô tả thay đổi"
-git push
-npm run deploy           # tự build lại rồi đẩy lên GitHub Pages
+git push                 # GitHub Actions tự kiểm tra + build + deploy
 ```
 
-Nếu đã cài web như app trên điện thoại: bản mới tự được tải khi mở app có mạng; nếu chưa thấy,
-đóng hẳn app rồi mở lại.
+Không cần (và không nên) deploy tay từ máy: chỉ một đường deploy là GitHub Actions để hai bản build
+không ghi đè nhau.
 
-`npm run deploy` luôn build lại từ code mới nhất và ghi đè nhánh `gh-pages` — không cần thao tác
-gì thêm trên GitHub. Dữ liệu tài chính của bạn nằm hoàn toàn trên Supabase (không nằm trong code),
-nên sẽ **không bao giờ mất dữ liệu** khi bạn cập nhật/deploy lại frontend.
+Nếu đã cài web như app trên điện thoại: bản mới tự được tải khi mở app có mạng; nếu chưa thấy,
+đóng hẳn app rồi mở lại. Nếu đang mở tab cũ đúng lúc deploy, app tự tải lại trang khi gặp file cũ
+đã bị thay (xem `src/components/ErrorBoundary.jsx`).
+
+Dữ liệu tài chính nằm hoàn toàn trên Supabase (không nằm trong code), nên **không bao giờ mất dữ
+liệu** khi cập nhật/deploy lại frontend.
+
+### 6b. Test luồng thao tác (Playwright, chạy trên máy)
+
+```bash
+npx playwright install msedge   # chỉ lần đầu, nếu máy chưa có Microsoft Edge
+npm run e2e:login               # mở trình duyệt để BẠN tự đăng nhập một lần; phiên lưu ở e2e/.auth/ (đã gitignore)
+npm run e2e                     # build bản hiện tại, chạy test ở cỡ laptop và điện thoại
+```
+
+Test chạy trên database thật nên gần như chỉ đọc: mở mọi trang (không lỗi console, không tràn
+ngang trên điện thoại), giả lập mất mạng và lỗi tải file sau khi deploy, chuông thông báo. Riêng
+test thêm/xóa giao dịch tạo một giao dịch `[E2E] …` **không tính vào số dư** rồi xóa ngay. Các luồng
+ghi nhiều dữ liệu (trả nợ, import JSON) chưa có test tự động: muốn test an toàn cần một project
+Supabase riêng để thử, không dùng dữ liệu thật. Phiên đăng nhập hết hạn thì chạy lại `npm run e2e:login`.
 
 ## 7. Kiểm tra Row Level Security
 

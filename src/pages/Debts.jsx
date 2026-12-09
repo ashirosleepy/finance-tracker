@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
   getDebtBalances, createDebt, updateDebt, deleteDebt,
@@ -7,6 +7,9 @@ import {
 } from '../lib/queries'
 import { findDuplicateDebtGroups } from '../lib/calculations'
 import { formatVND, formatDate, DEBT_STATUS_LABELS } from '../lib/formatters'
+import { useToast } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const emptyForm = { direction: 'owed_to_me', person_name: '', principal_amount: '', due_date: '', note: '' }
 
@@ -24,6 +27,7 @@ function parseAmountInput(value) {
 }
 
 export default function Debts() {
+  const toast = useToast()
   const { user } = useAuth()
   const [debts, setDebts] = useState([])
   const [accounts, setAccounts] = useState([])
@@ -47,7 +51,7 @@ export default function Debts() {
     setDebts(d)
     setAccounts(a)
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -113,7 +117,7 @@ export default function Debts() {
   async function handleRecordPayment(e) {
     e.preventDefault()
     if (Number(payAmount) > payingDebt.remaining_amount) {
-      alert(`Số tiền không được vượt quá ${formatVND(payingDebt.remaining_amount)}`)
+      toast.error(`Số tiền không được vượt quá ${formatVND(payingDebt.remaining_amount)}`)
       return
     }
     setSaving(true)
@@ -295,6 +299,7 @@ export default function Debts() {
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Nợ</h1>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>

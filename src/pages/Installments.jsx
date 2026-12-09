@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { getInstallmentPlans, getInstallmentPayments, deleteInstallmentPlan } from '../lib/queries'
 import { installmentStatus, installmentsDueInMonth, localISO } from '../lib/calculations'
 import { billForDueDate, SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
 import { formatVND, formatDate, INSTALLMENT_STATUS_LABELS, PLAN_STATUS_LABELS } from '../lib/formatters'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const STATUS_STYLE = {
   paid: 'text-brand-600 bg-brand-50 dark:text-brand-400 dark:bg-brand-500/10',
@@ -29,7 +31,7 @@ export default function Installments() {
     setPlans(pl); setPayments(pa)
     setLoading(false)
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   const byPlan = useMemo(() => {
     const map = {}
@@ -50,10 +52,12 @@ export default function Installments() {
     await load()
   }
 
+  if (loadError) return <LoadError error={loadError} onRetry={reloadPage} />
   if (loading) return <div className="text-slate-400">Đang tải...</div>
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <h1 className="page-title">Trả góp</h1>
       <p className="text-sm text-slate-400">
         Tạo khoản trả góp mới ở trang "Giao dịch": chọn loại "Mua trả sau" rồi bật "Trả góp theo tháng".

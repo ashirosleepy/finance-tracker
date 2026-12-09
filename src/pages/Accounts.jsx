@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getAccountBalances, createAccount, updateAccount, deleteAccount } from '../lib/queries'
 import { formatVND, ACCOUNT_TYPE_LABELS } from '../lib/formatters'
+import { useToast } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const emptyForm = { name: '', type: 'bank', account_number: '', opening_balance: '', note: '' }
 
 export default function Accounts() {
+  const toast = useToast()
   const { user } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [showForm, setShowForm] = useState(false)
@@ -25,10 +29,13 @@ export default function Accounts() {
 
   async function load() {
     setLoading(true)
-    setAccounts(await getAccountBalances())
-    setLoading(false)
+    try {
+      setAccounts(await getAccountBalances())
+    } finally {
+      setLoading(false)
+    }
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -75,7 +82,7 @@ export default function Accounts() {
       await deleteAccount(a.account_id)
       await load()
     } catch (err) {
-      alert('Không thể xóa: tài khoản này đang có giao dịch liên kết. Hãy ẩn (ngừng hoạt động) thay vì xóa.')
+      toast.error('Không thể xóa: tài khoản này đang có giao dịch liên kết. Hãy ẩn (ngừng hoạt động) thay vì xóa.')
     }
   }
 
@@ -86,6 +93,7 @@ export default function Accounts() {
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Tài khoản</h1>
         <button

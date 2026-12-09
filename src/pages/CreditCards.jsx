@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getCreditCardBalances, getCreditCards, createCreditCard, updateCreditCard, deleteCreditCard } from '../lib/queries'
 import { formatVND, formatDate } from '../lib/formatters'
 import { creditCardDueInfo, describeDue } from '../lib/calculations'
+import { useToast, errorMessage } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const DUE_TEXT = { overdue: 'text-red-600', today: 'text-red-600', soon: 'text-amber-600', upcoming: 'text-slate-400' }
 
 const emptyForm = { name: '', credit_limit: '', statement_day: '5', due_day: '20', note: '' }
 
 export default function CreditCards() {
+  const toast = useToast()
   const { user } = useAuth()
   const [cards, setCards] = useState([])
   const [showForm, setShowForm] = useState(false)
@@ -22,7 +26,7 @@ export default function CreditCards() {
     const byId = Object.fromEntries(raw.map((c) => [c.id, c]))
     setCards(balances.map((b) => ({ ...byId[b.credit_card_id], ...b })))
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   function closeForm() {
     setForm(emptyForm); setEditingId(null); setShowForm(false)
@@ -58,18 +62,19 @@ export default function CreditCards() {
       closeForm()
       await load()
     } catch (err) {
-      setError('Không lưu được thẻ: ' + (err.message || err))
+      setError('Không lưu được thẻ: ' + errorMessage(err))
     }
   }
 
   async function handleDelete(c) {
     if (!confirm(`Xóa thẻ "${c.name}"?`)) return
     try { await deleteCreditCard(c.credit_card_id); await load() }
-    catch { alert('Không thể xóa: thẻ này đang có giao dịch liên kết.') }
+    catch { toast.error('Không thể xóa: thẻ này đang có giao dịch liên kết.') }
   }
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Thẻ tín dụng</h1>
         <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm thẻ'}</button>

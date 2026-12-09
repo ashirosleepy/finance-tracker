@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   getAccountBalances, getDebtBalances, getCreditCardBalances,
   getAllTransactions, getRecurringPayments, getBnplBalances, getInstallmentPayments, getBudgets, getCategories, getCreditCards,
+  getPeriodTotals,
 } from '../lib/queries'
 import {
   computeAssetTotals, computeLiabilityTotals, computeNetWorth,
@@ -10,13 +11,15 @@ import {
 } from '../lib/calculations'
 import { formatVND, formatDate, ACCOUNT_TYPE_LABELS } from '../lib/formatters'
 import StatCard from '../components/StatCard'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 export default function Dashboard() {
-  const [loading, setLoading] = useState(true)
   const [accountBalances, setAccountBalances] = useState([])
   const [debtBalances, setDebtBalances] = useState([])
   const [creditCardBalances, setCreditCardBalances] = useState([])
-  const [transactions, setTransactions] = useState([])
+  const [transactions, setTransactions] = useState([]) // chỉ giao dịch tháng này (cho cảnh báo ngân sách)
+  const [periodTotals, setPeriodTotals] = useState(null) // thu/chi tuần-tháng-năm do Postgres cộng sẵn
   const [recurring, setRecurring] = useState([])
   const [bnplBalances, setBnplBalances] = useState([])
   const [installments, setInstallments] = useState([]) // các kỳ trả góp CHƯA trả
@@ -27,25 +30,34 @@ export default function Dashboard() {
 
   const mask = (value) => (showSensitive ? formatVND(value) : '••••••••')
 
-  useEffect(() => {
-    async function load() {
-      const [ab, db, cb, tx, rp, bb, ins] = await Promise.all([
-        getAccountBalances(), getDebtBalances(), getCreditCardBalances(),
-        getAllTransactions({ fromDate: `${new Date().getFullYear() - 1}-12-24` }) /* đủ cho tuần/tháng/năm, không bị giới hạn 1000 dòng */, getRecurringPayments(),
-        getBnplBalances(), getInstallmentPayments({ unpaidOnly: true }),
-      ])
-      setAccountBalances(ab); setDebtBalances(db); setCreditCardBalances(cb)
-      setTransactions(tx); setRecurring(rp)
-      setBnplBalances(bb); setInstallments(ins)
-      setLoading(false)
-      // Ngân sách tải riêng để lỗi ở đây không làm hỏng cả dashboard.
-      try {
-        const [bg, cat, cards] = await Promise.all([getBudgets(), getCategories(), getCreditCards()])
-        setBudgets(bg); setCategories(cat); setCardInfo(cards)
-      } catch { /* bỏ qua */ }
+  async function load() {
+    const now = new Date()
+    const starts = { weekStart: startOfWeek(now), monthStart: startOfMonth(now), yearStart: startOfYear(now) }
+    const [ab, db, cb, rp, bb, ins, monthTx] = await Promise.all([
+      getAccountBalances(), getDebtBalances(), getCreditCardBalances(), getRecurringPayments(),
+      getBnplBalances(), getInstallmentPayments({ unpaidOnly: true }),
+      getAllTransactions({ fromDate: starts.monthStart.toISOString() }),
+    ])
+    // Tổng thu/chi tuần-tháng-năm tính trên Postgres (hàm period_totals, migration 0008) thay vì
+    // tải cả năm giao dịch về trình duyệt. Chưa có hàm thì tự quay về cách cũ.
+    let totals
+    try {
+      totals = await getPeriodTotals(starts)
+    } catch {
+      const yearTx = await getAllTransactions({ fromDate: new Date(starts.yearStart.getTime() - 7 * 86_400_000).toISOString() })
+      const t = (start) => ({ income: totalIncome(yearTx, start, now), expense: totalExpense(yearTx, start, now) })
+      totals = { week: t(starts.weekStart), month: t(starts.monthStart), year: t(starts.yearStart) }
     }
-    load()
-  }, [])
+    setAccountBalances(ab); setDebtBalances(db); setCreditCardBalances(cb)
+    setRecurring(rp); setBnplBalances(bb); setInstallments(ins)
+    setTransactions(monthTx); setPeriodTotals(totals)
+    // Ngân sách / thẻ tải riêng để lỗi ở đây không làm hỏng cả dashboard.
+    try {
+      const [bg, cat, cards] = await Promise.all([getBudgets(), getCategories(), getCreditCards()])
+      setBudgets(bg); setCategories(cat); setCardInfo(cards)
+    } catch { /* bỏ qua */ }
+  }
+  const { error: loadError, loading, reload } = useLoader(load)
 
   const assets = useMemo(() => computeAssetTotals(accountBalances), [accountBalances])
   const liabilities = useMemo(() => computeLiabilityTotals(debtBalances, creditCardBalances, bnplBalances), [debtBalances, creditCardBalances, bnplBalances])
@@ -59,12 +71,12 @@ export default function Dashboard() {
   )
 
   const now = new Date()
-  const weekIncome = totalIncome(transactions, startOfWeek(now), now)
-  const weekExpense = totalExpense(transactions, startOfWeek(now), now)
-  const monthIncome = totalIncome(transactions, startOfMonth(now), now)
-  const monthExpense = totalExpense(transactions, startOfMonth(now), now)
-  const yearIncome = totalIncome(transactions, startOfYear(now), now)
-  const yearExpense = totalExpense(transactions, startOfYear(now), now)
+  const weekIncome = periodTotals?.week.income ?? 0
+  const weekExpense = periodTotals?.week.expense ?? 0
+  const monthIncome = periodTotals?.month.income ?? 0
+  const monthExpense = periodTotals?.month.expense ?? 0
+  const yearIncome = periodTotals?.year.income ?? 0
+  const yearExpense = periodTotals?.year.expense ?? 0
 
   const in7Days = new Date(now); in7Days.setDate(in7Days.getDate() + 7)
   const upcomingRecurring = recurring.filter((r) => r.status === 'active' && new Date(r.next_due_date) <= in7Days)
@@ -83,6 +95,7 @@ export default function Dashboard() {
     .filter((x) => x.info && x.info.urgency !== 'upcoming')
   const limitWarnings = bnplBalances.filter((b) => b.credit_limit > 0 && b.used_balance / b.credit_limit >= 0.8)
 
+  if (loadError) return <LoadError error={loadError} onRetry={reload} />
   if (loading) return <div className="text-brand-400 font-bold animate-pulse text-center py-16">Đang tải dữ liệu... (๑•̀ㅂ•́)و✧</div>
 
   return (

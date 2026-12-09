@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getRecurringPayments, createRecurringPayment, updateRecurringPayment, markRecurringPaymentPaid, deleteRecurringPayment, getAccounts, getCategories } from '../lib/queries'
 import { formatVND, formatDate } from '../lib/formatters'
 import { localISO, daysUntil, dueUrgency, describeDue } from '../lib/calculations'
+import { useToast, errorMessage } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const URGENCY_STYLE = {
   overdue: { row: 'bg-red-50/60 dark:bg-red-950/20', badge: 'bg-red-100 text-red-700' },
@@ -16,6 +19,7 @@ const emptyForm = { name: '', amount: '', frequency: 'monthly', interval_days: '
 const FREQ_LABELS = { daily: 'Hàng ngày', weekly: 'Hàng tuần', monthly: 'Hàng tháng', yearly: 'Hàng năm', custom: 'Tùy chỉnh' }
 
 export default function RecurringPayments() {
+  const toast = useToast()
   const { user } = useAuth()
   const [items, setItems] = useState([])
   const [accounts, setAccounts] = useState([])
@@ -30,7 +34,7 @@ export default function RecurringPayments() {
     setAccounts(await getAccounts())
     setCategories(await getCategories())
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   function closeForm() {
     setForm(emptyForm); setEditingId(null); setShowForm(false)
@@ -63,13 +67,13 @@ export default function RecurringPayments() {
       closeForm()
       await load()
     } catch (err) {
-      setError('Không lưu được: ' + (err.message || err))
+      setError('Không lưu được: ' + errorMessage(err))
     }
   }
 
   async function handleMarkPaid(rp) {
     if (!rp.account_id) {
-      alert('Khoản này chưa gắn tài khoản thanh toán — mở phần Sửa để chọn tài khoản trước.')
+      toast.info('Khoản này chưa gắn tài khoản thanh toán — mở phần Sửa để chọn tài khoản trước.')
       handleEdit(rp)
       return
     }
@@ -101,6 +105,7 @@ export default function RecurringPayments() {
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Khoản phải trả định kỳ</h1>
         <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm khoản'}</button>

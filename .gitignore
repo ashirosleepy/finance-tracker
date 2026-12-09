@@ -6,3 +6,6 @@ dist
 
 .shots/
 .playwright-cli/
+e2e/.auth/
+playwright-report/
+test-results/

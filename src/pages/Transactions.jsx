@@ -9,6 +9,8 @@ import {
 } from '../lib/queries'
 import { templateFromPayload } from '../lib/calculations'
 import QuickTemplates from '../components/QuickTemplates'
+import LoadError from '../components/LoadError'
+import { useToast, errorMessage } from '../components/Toast'
 import { TRANSACTION_TYPE_LABELS } from '../lib/formatters'
 import TransactionForm from '../components/TransactionForm'
 import TransactionTable from '../components/TransactionTable'
@@ -32,8 +34,8 @@ export default function Transactions() {
   const [templates, setTemplates] = useState([])
   const [templatesUnavailable, setTemplatesUnavailable] = useState(false)
   const [prefill, setPrefill] = useState(null) // mẫu đang điền sẵn vào form
-  const [toast, setToast] = useState(null) // { message, undo? }
-  const toastTimer = useRef(null)
+  const toast = useToast()
+  const [loadError, setLoadError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(false)
@@ -62,11 +64,23 @@ export default function Transactions() {
   async function loadTransactions() {
     const id = ++requestId.current
     setLoading(true)
-    const tx = await getTransactions(buildFilterQuery({ offset: 0 }))
-    if (id !== requestId.current) return
-    setTransactions(tx)
-    setHasMore(tx.length === PAGE_SIZE)
-    setLoading(false)
+    try {
+      const tx = await getTransactions(buildFilterQuery({ offset: 0 }))
+      if (id !== requestId.current) return
+      setTransactions(tx)
+      setHasMore(tx.length === PAGE_SIZE)
+      setLoadError(null)
+    } catch (err) {
+      if (id === requestId.current) setLoadError(err)
+    } finally {
+      if (id === requestId.current) setLoading(false)
+    }
+  }
+
+  async function reloadPage() {
+    setLoadError(null)
+    try { await loadAll() } catch (err) { setLoadError(err); return }
+    await loadTransactions()
   }
 
   async function handleLoadMore() {
@@ -75,6 +89,8 @@ export default function Transactions() {
       const next = await getTransactions(buildFilterQuery({ offset: transactions.length }))
       setTransactions((prev) => [...prev, ...next])
       setHasMore(next.length === PAGE_SIZE)
+    } catch (err) {
+      toast.error('Không tải thêm được: ' + errorMessage(err))
     } finally {
       setLoadingMore(false)
     }
@@ -90,27 +106,19 @@ export default function Transactions() {
     }
   }
 
-  function showToast(t) {
-    clearTimeout(toastTimer.current)
-    setToast(t)
-    toastTimer.current = setTimeout(() => setToast(null), 6000)
-  }
-
   async function handleQuickAdd(tpl, tx) {
     try {
       const created = await createTransaction(tx)
       setTransactions((list) => [created, ...list])
       loadAll()
-      showToast({
-        message: `Đã thêm “${tpl.name}”`,
+      toast.info(`Đã thêm “${tpl.name}”`, {
         undo: async () => {
-          setToast(null)
           setTransactions((list) => list.filter((t) => t.id !== created.id))
-          try { await deleteTransaction(created.id); loadAll() } catch { await loadTransactions() }
+          try { await deleteTransaction(created.id); loadAll() } catch (err) { toast.error(err); await loadTransactions() }
         },
       })
     } catch (err) {
-      alert('Không thể thêm giao dịch từ mẫu: ' + (err.message || err))
+      toast.error('Không thể thêm giao dịch từ mẫu: ' + errorMessage(err))
     }
   }
 
@@ -128,22 +136,24 @@ export default function Transactions() {
     try {
       await createTransactionTemplate({ ...templateFromPayload(payload, name, user.id), sort_order: templates.length })
       await loadTemplates()
-      showToast({ message: `Đã lưu mẫu “${name.trim()}”` })
+      toast.success(`Đã lưu mẫu “${name.trim()}”`)
     } catch (err) {
-      alert(templatesUnavailable
+      toast.error(templatesUnavailable
         ? 'Chưa lưu được: cần chạy migration 0006_transaction_templates.sql trên Supabase trước.'
-        : 'Không lưu được mẫu: ' + (err.message || err))
+        : 'Không lưu được mẫu: ' + errorMessage(err))
     }
   }
 
   async function handleDeleteTemplate(tpl) {
     if (!confirm(`Xóa mẫu “${tpl.name}”? Các giao dịch đã tạo từ mẫu không bị ảnh hưởng.`)) return
     setTemplates((list) => list.filter((t) => t.id !== tpl.id))
-    try { await deleteTransactionTemplate(tpl.id) } catch { await loadTemplates() }
+    try { await deleteTransactionTemplate(tpl.id) } catch (err) { toast.error(err); await loadTemplates() }
   }
 
-  useEffect(() => { loadAll(); loadTemplates() }, [])
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
+  useEffect(() => {
+    loadAll().catch(setLoadError) // danh sách tài khoản/danh mục cho form và bộ lọc
+    loadTemplates()
+  }, [])
   // Mở sẵn form khi vào từ lối tắt "Thêm giao dịch" của app cài trên điện thoại (?new=1).
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -175,8 +185,7 @@ export default function Transactions() {
         }
       } catch (err) {
         setTransactions(previous) // rollback on failure
-        alert('Không thể cập nhật giao dịch. Vui lòng thử lại.')
-        throw err
+        toast.error('Không thể cập nhật giao dịch: ' + errorMessage(err))
       }
       // Balances (accounts/cards/debts) depend on server-side calc, refresh quietly
       loadAll()
@@ -197,8 +206,8 @@ export default function Transactions() {
           note: tx.note,
         })
       } catch (err) {
-        alert('Không thể tạo khoản trả góp: ' + (err.message || err))
-        throw err
+        toast.error('Không thể tạo khoản trả góp: ' + errorMessage(err))
+        return
       }
       await loadTransactions()
       loadAll()
@@ -212,8 +221,8 @@ export default function Transactions() {
         setTransactions((list) => list.map((t) => (t.id === tempId ? created : t)))
       } catch (err) {
         setTransactions((list) => list.filter((t) => t.id !== tempId)) // rollback on failure
-        alert('Không thể thêm giao dịch. Vui lòng thử lại.')
-        throw err
+        toast.error('Không thể thêm giao dịch: ' + errorMessage(err))
+        return
       }
       loadAll()
     }
@@ -240,7 +249,7 @@ export default function Transactions() {
       loadAll()
     } catch (err) {
       setTransactions(previous) // rollback on failure
-      alert('Không thể xóa giao dịch. Vui lòng thử lại.')
+      toast.error('Không thể xóa giao dịch: ' + errorMessage(err))
     }
   }
 
@@ -267,17 +276,12 @@ export default function Transactions() {
         />
       )}
 
+      <LoadError error={loadError} onRetry={reloadPage} />
+
       <QuickTemplates
         templates={templates} userId={user.id} unavailable={templatesUnavailable}
         onQuickAdd={handleQuickAdd} onOpen={handleOpenTemplate} onDelete={handleDeleteTemplate}
       />
-
-      {toast && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-slate-800 text-white text-sm px-4 py-3 shadow-xl safe-bottom">
-          <span>{toast.message}</span>
-          {toast.undo && <button className="font-semibold text-brand-300 hover:underline" onClick={toast.undo}>Hoàn tác</button>}
-        </div>
-      )}
 
       <div className="card grid grid-cols-2 gap-2.5 overflow-hidden sm:flex sm:flex-wrap sm:items-end sm:gap-2.5">
         <div className="col-span-2 sm:flex-1 sm:min-w-[200px] sm:max-w-xs">

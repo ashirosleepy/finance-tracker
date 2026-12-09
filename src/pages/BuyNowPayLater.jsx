@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getBnplBalances, createBnplAccount, deleteBnplAccount, getAccounts } from '../lib/queries'
 import { computeBnplTotals } from '../lib/calculations'
 import { SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
 import { formatVND } from '../lib/formatters'
 import BnplBills from '../components/BnplBills'
+import { useToast } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const emptyForm = { name: 'Trả sau', credit_limit: '', note: '' }
 const WARN_PCT = 80
 
 export default function BuyNowPayLater() {
+  const toast = useToast()
   const { user } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [spendable, setSpendable] = useState([])
@@ -22,7 +26,7 @@ export default function BuyNowPayLater() {
     setAccounts(bnpl)
     setSpendable(ac.filter((a) => a.type !== 'savings'))
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -37,13 +41,14 @@ export default function BuyNowPayLater() {
   async function handleDelete(a) {
     if (!confirm(`Xóa tài khoản "${a.name}"?`)) return
     try { await deleteBnplAccount(a.bnpl_id); await load() }
-    catch { alert('Không thể xóa: tài khoản này đang có giao dịch hoặc kế hoạch trả góp liên kết.') }
+    catch { toast.error('Không thể xóa: tài khoản này đang có giao dịch hoặc kế hoạch trả góp liên kết.') }
   }
 
   const totals = computeBnplTotals(accounts)
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Trả sau</h1>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Đóng' : '+ Thêm hạn mức'}</button>

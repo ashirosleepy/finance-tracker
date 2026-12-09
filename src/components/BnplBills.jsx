@@ -3,11 +3,13 @@ import { getTransactions, getInstallmentPayments, getBnplBills, payBill } from '
 import { buildBnplBills, localISO } from '../lib/calculations'
 import { SHOPEE_STATEMENT_DAY, SHOPEE_DUE_DAY } from '../lib/shopeeBill'
 import { formatVND, formatDate } from '../lib/formatters'
+import { useToast, errorMessage } from './Toast'
 
 // Hóa đơn theo kỳ của một hạn mức Shopee trả sau.
 // Mỗi tháng một hóa đơn: chốt ngày 24, hạn trả ngày 10 tháng sau, trả cả hóa đơn một lần.
 // account: một dòng của bnpl_balances. spendable: tài khoản thật dùng để trả.
 export default function BnplBills({ account, userId, spendable, onChanged }) {
+  const toast = useToast()
   const [tab, setTab] = useState('unpaid')
   const [data, setData] = useState(null)
   const [openKey, setOpenKey] = useState(null)
@@ -41,7 +43,7 @@ export default function BnplBills({ account, userId, spendable, onChanged }) {
   const from = payFrom || spendable[0]?.id || ''
 
   async function handlePay(bill) {
-    if (!from) { alert('Hãy chọn tài khoản để trừ tiền.'); return }
+    if (!from) { toast.error('Hãy chọn tài khoản để trừ tiền.'); return }
     if (!confirm(`Thanh toán toàn bộ hóa đơn tháng ${bill.month}/${bill.year} (${formatVND(bill.payable)})?`)) return
     setBusy(true)
     try {
@@ -49,7 +51,7 @@ export default function BnplBills({ account, userId, spendable, onChanged }) {
       await load()
       onChanged?.()
     } catch (err) {
-      alert('Không ghi nhận được thanh toán: ' + (err.message || err))
+      toast.error('Không ghi nhận được thanh toán: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }

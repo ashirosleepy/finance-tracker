@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Suspense } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import ErrorBoundary from './ErrorBoundary'
 import { useAuth } from '../context/AuthContext'
 import ThemeToggle from './ThemeToggle'
 import NotificationBell from './NotificationBell'
@@ -54,6 +56,7 @@ const NAV_ITEMS = [
 export default function Layout() {
   const { user, signOut } = useAuth()
   const initial = (user?.email?.[0] || 'U').toUpperCase()
+  const location = useLocation()
 
   return (
     <div className="relative min-h-screen flex flex-col md:flex-row">
@@ -136,7 +139,12 @@ export default function Layout() {
       </aside>
 
       <main className="relative z-10 flex-1 min-w-0 p-3 sm:p-6 md:p-8 max-w-6xl mx-auto w-full safe-bottom">
-        <Outlet />
+        {/* Lỗi ở một trang chỉ thay nội dung trang đó; menu vẫn dùng được, chuyển trang là hết lỗi. */}
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<div className="flex items-center justify-center py-16 text-sm font-bold text-brand-400 animate-pulse">Đang tải... ✧</div>}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
         {/* Sign-out stays reachable on mobile since the sidebar footer is hidden there */}
         <div className="md:hidden mt-8 pt-4 border-t-[3px] border-dashed border-brand-300 dark:border-slate-700 text-base text-slate-500">
           <div className="truncate mb-2">{user?.email}</div>

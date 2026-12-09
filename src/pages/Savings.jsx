@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getAccountBalances, getSavingsGoals, createSavingsGoal, updateSavingsGoal, deleteSavingsGoal } from '../lib/queries'
-import { computeAssetTotals, savingsGoalProgress } from '../lib/calculations'
+import { savingsGoalProgress } from '../lib/calculations'
 import { formatVND, formatDate } from '../lib/formatters'
+import { useToast, errorMessage } from '../components/Toast'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const emptyForm = { account_id: '', name: '', target_amount: '', target_date: '', note: '' }
 
 export default function Savings() {
+  const toast = useToast()
   const { user } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [goals, setGoals] = useState([])
@@ -22,9 +26,8 @@ export default function Savings() {
     setAccounts(ab.filter((a) => a.type === 'savings'))
     setGoals(await getSavingsGoals())
   }
-  useEffect(() => { load() }, [])
+  const { error: loadError, reload: reloadPage } = useLoader(load)
 
-  const assets = computeAssetTotals(accounts.length ? accounts : [])
   const totalAssetsAllTypes = accounts.reduce((s, a) => s + Number(a.current_balance), 0)
 
   async function handleSubmit(e) {
@@ -65,7 +68,7 @@ export default function Savings() {
       if (editingId === g.id) handleCancelForm()
       await load()
     } catch (err) {
-      alert('Không xóa được: ' + (err.message || err))
+      toast.error('Không xóa được: ' + errorMessage(err))
     }
   }
 
@@ -75,6 +78,7 @@ export default function Savings() {
 
   return (
     <div className="space-y-6">
+      <LoadError error={loadError} onRetry={reloadPage} />
       <div className="flex items-center justify-between">
         <h1 className="page-title">Tiết kiệm</h1>
         <div className="flex items-center gap-3">

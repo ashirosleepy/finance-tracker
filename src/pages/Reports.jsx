@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts'
+import { useMemo, useState } from 'react'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import {
   getAllTransactions, getAccountBalances, getRecurringPayments, getDebtBalances, getInstallmentPayments,
   getBudgets,
@@ -9,12 +9,10 @@ import {
   compareMonthlySpending,
 } from '../lib/calculations'
 import { formatVND } from '../lib/formatters'
+import LoadError from '../components/LoadError'
+import { useLoader } from '../lib/useLoader'
 
 const COLORS = ['#e63b6f', '#22bf92', '#f59e0b', '#8f8490', '#38bdf8', '#e03a94', '#14b8a6', '#574d5b']
-
-function monthKey(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
 
 export default function Reports() {
   const [period, setPeriod] = useState('month') // day | week | month | year
@@ -25,20 +23,16 @@ export default function Reports() {
   const [debtBalances, setDebtBalances] = useState([])
   const [installments, setInstallments] = useState([]) // các kỳ trả góp CHƯA trả
   const [budgets, setBudgets] = useState([])
-  const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    async function load() {
-      // getAllTransactions lấy hết theo từng trang — getTransactions() không giới hạn sẽ bị Supabase cắt ở 1000 dòng.
-      const [tx, ab, rp, db, ins, bg] = await Promise.all([
-        getAllTransactions(), getAccountBalances(), getRecurringPayments(), getDebtBalances(),
-        getInstallmentPayments({ unpaidOnly: true }), getBudgets().catch(() => []),
-      ])
-      setTransactions(tx); setAccountBalances(ab); setRecurring(rp); setDebtBalances(db); setInstallments(ins); setBudgets(bg)
-      setLoading(false)
-    }
-    load()
-  }, [])
+  async function load() {
+    // getAllTransactions lấy hết theo từng trang — getTransactions() không giới hạn sẽ bị Supabase cắt ở 1000 dòng.
+    const [tx, ab, rp, db, ins, bg] = await Promise.all([
+      getAllTransactions(), getAccountBalances(), getRecurringPayments(), getDebtBalances(),
+      getInstallmentPayments({ unpaidOnly: true }), getBudgets().catch(() => []),
+    ])
+    setTransactions(tx); setAccountBalances(ab); setRecurring(rp); setDebtBalances(db); setInstallments(ins); setBudgets(bg)
+  }
+  const { error: loadError, loading, reload: reloadPage } = useLoader(load)
 
   const now = new Date()
 
@@ -124,6 +118,7 @@ export default function Reports() {
   const forecast = buildForecast({ currentLiquid: assets.liquidTotal, recurringPayments: recurring, debtBalances, installments })
   const installmentData = installmentsByMonth(installments, 6)
 
+  if (loadError) return <LoadError error={loadError} onRetry={reloadPage} />
   if (loading) return <div className="text-slate-400">Đang tải...</div>
 
   return (

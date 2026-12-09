@@ -1,7 +1,6 @@
 import { Fragment } from 'react'
 import { formatVND, formatDateTime, TRANSACTION_TYPE_LABELS } from '../lib/formatters'
 
-const EXPENSE_TYPES = new Set(['expense', 'credit_card_charge', 'debt_repay', 'debt_lend', 'credit_card_payment', 'bnpl_charge', 'bnpl_payment'])
 const INCOME_TYPES = new Set(['income', 'debt_collect', 'debt_borrow'])
 
 function rowMeta(t) {
@@ -106,8 +105,14 @@ export default function TransactionTable({ transactions, onDelete, onEdit }) {
                       </div>
                     )}
                     <div className="flex gap-4 mt-3 pt-3 border-t border-slate-50 dark:border-slate-800">
-                      <button className="text-sm font-bold text-brand-600 dark:text-brand-300" onClick={() => onEdit?.(t)}>Sửa</button>
-                      <button className="text-sm font-medium text-red-600 dark:text-red-400" onClick={() => onDelete(t.id)}>Xóa</button>
+                      {t._optimistic ? (
+                        <span className="text-sm text-slate-400 animate-pulse">Đang lưu...</span>
+                      ) : (
+                        <>
+                          <button className="text-sm font-bold text-brand-600 dark:text-brand-300" onClick={() => onEdit?.(t)}>Sửa</button>
+                          <button className="text-sm font-medium text-red-600 dark:text-red-400" onClick={() => onDelete(t.id)}>Xóa</button>
+                        </>
+                      )}
                     </div>
                   </div>
                 )
@@ -169,12 +174,19 @@ export default function TransactionTable({ transactions, onDelete, onEdit }) {
                         {sign}{formatVND(t.amount)}
                       </td>
                       <td className="py-2 pl-3 text-right whitespace-nowrap w-[110px]">
-                        <button className="text-sm text-slate-400 hover:text-brand-600 mr-3" onClick={() => onEdit?.(t)}>
-                          Sửa
-                        </button>
-                        <button className="text-sm text-slate-400 hover:text-red-600" onClick={() => onDelete(t.id)}>
-                          Xóa
-                        </button>
+                        {/* Dòng vừa thêm còn mang mã tạm cho tới khi Supabase lưu xong: chưa cho sửa/xóa. */}
+                        {t._optimistic ? (
+                          <span className="text-sm text-slate-400 animate-pulse">Đang lưu...</span>
+                        ) : (
+                          <>
+                            <button className="text-sm text-slate-400 hover:text-brand-600 mr-3" onClick={() => onEdit?.(t)}>
+                              Sửa
+                            </button>
+                            <button className="text-sm text-slate-400 hover:text-red-600" onClick={() => onDelete(t.id)}>
+                              Xóa
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   )
