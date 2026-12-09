@@ -1,0 +1,1 @@
+import{r}from"./index-BCRdFCbz.js";function i(e,n=[]){const[c,t]=r.useState(null),[u,l]=r.useState(!0),s=r.useRef(e);s.current=e;const o=r.useCallback(async()=>{t(null);try{await s.current()}catch(a){console.error(a),t(a)}finally{l(!1)}},[]);return r.useEffect(()=>{o()},n),{error:c,loading:u,reload:o}}export{i as u};
