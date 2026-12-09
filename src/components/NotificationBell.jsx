@@ -7,7 +7,7 @@ import {
   getNotifications, syncNotifications, markNotificationsRead, pruneNotifications,
 } from '../lib/queries'
 import { buildAlerts } from '../lib/alerts'
-import { localISO } from '../lib/calculations'
+import { startOfMonth } from '../lib/calculations'
 
 const REFRESH_MS = 5 * 60 * 1000
 
@@ -27,8 +27,8 @@ export default function NotificationBell() {
     if (!user) return
     setLoading(true)
     try {
-      const now = new Date()
-      const monthStart = localISO(new Date(now.getFullYear(), now.getMonth(), 1))
+      // Cùng định dạng với Dashboard (ISO đầy đủ) để cache dùng chung, không tải 2 lần.
+      const monthStart = startOfMonth(new Date()).toISOString()
       const [debtBalances, recurring, installments, bnplBalances, budgets, categories, monthTransactions, cards, cardBalances] =
         await Promise.all([
           safe(getDebtBalances()), safe(getRecurringPayments()), safe(getInstallmentPayments({ unpaidOnly: true })),
