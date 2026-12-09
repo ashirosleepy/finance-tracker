@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TRANSACTION_TYPE_LABELS, formatVND } from '../lib/formatters'
+import { TEMPLATE_TYPES } from '../lib/calculations'
 import DateTimePicker from './DateTimePicker'
 
 const TYPE_GROUPS = [
@@ -106,60 +107,92 @@ function toFormState(tx) {
 // Pass `initialData` (a transaction row) to edit it in place instead of
 // creating a new one. onSubmit(payload, id) receives the transaction's id
 // as the second argument when editing, or undefined when creating.
-export default function TransactionForm({ accounts, categories, creditCards, debts, bnplAccounts = [], userId, onSubmit, onCancel, initialData }) {
-  const [form, setForm] = useState(() => (initialData ? toFormState(initialData) : getEmptyForm()))
+// Mẫu giao dịch -> trạng thái form (giữ ngày giờ hiện tại).
+function fromTemplate(tpl) {
+  return {
+    ...getEmptyForm(),
+    type: tpl.type,
+    amount: tpl.amount != null ? String(Math.trunc(tpl.amount)) : '',
+    from_account_id: tpl.from_account_id || '',
+    to_account_id: tpl.to_account_id || '',
+    category_id: tpl.category_id || '',
+    credit_card_id: tpl.credit_card_id || '',
+    bnpl_account_id: tpl.bnpl_account_id || '',
+    description: tpl.description || tpl.name || '',
+    note: tpl.note || '',
+  }
+}
+
+function initialState(initialData, prefill) {
+  if (initialData) return toFormState(initialData)
+  if (prefill) return fromTemplate(prefill)
+  return getEmptyForm()
+}
+
+// `prefill` = một mẫu giao dịch để điền sẵn form tạo mới.
+// `onSaveTemplate(payload)` = lưu thông tin đang nhập thành mẫu (chỉ hiện khi tạo mới).
+export default function TransactionForm({ accounts, categories, creditCards, debts, bnplAccounts = [], userId, onSubmit, onCancel, initialData, prefill, onSaveTemplate }) {
+  const [form, setForm] = useState(() => initialState(initialData, prefill))
   const [saving, setSaving] = useState(false)
   const isEditing = Boolean(initialData)
   const fields = FIELD_MAP[form.type] || []
 
   useEffect(() => {
-    setForm(initialData ? toFormState(initialData) : getEmptyForm())
-  }, [initialData])
+    setForm(initialState(initialData, prefill))
+  }, [initialData, prefill])
+
+  const canSaveTemplate = !isEditing && onSaveTemplate && TEMPLATE_TYPES.includes(form.type) &&
+    !(form.type === 'bnpl_charge' && form.plan_mode === 'installment')
 
   function update(patch) {
     setForm((f) => ({ ...f, ...patch }))
+  }
+
+  function buildPayload() {
+    const payload = {
+      user_id: userId,
+      type: form.type,
+      amount: Number(form.amount),
+      occurred_at: new Date(form.occurred_at).toISOString(),
+      description: form.description || null,
+      note: form.note || null,
+      affects_balance: form.affects_balance,
+      from_account_id: null,
+      to_account_id: null,
+      category_id: null,
+      credit_card_id: null,
+      debt_id: null,
+      bnpl_account_id: null,
+    }
+
+    if (fields.includes('fromAccount')) payload.from_account_id = form.from_account_id || null
+    if (fields.includes('toAccount')) payload.to_account_id = form.to_account_id || null
+    if (fields.includes('category')) payload.category_id = form.category_id || null
+    if (fields.includes('creditCard')) payload.credit_card_id = form.credit_card_id || null
+    if (fields.includes('debt')) payload.debt_id = form.debt_id || null
+    if (fields.includes('bnplAccount')) payload.bnpl_account_id = form.bnpl_account_id || null
+    // Mua trả góp: caller (Transactions.jsx) thấy payload.installment thì gọi createInstallmentPlan
+    // thay vì createTransaction.
+    if (!isEditing && form.type === 'bnpl_charge' && form.plan_mode === 'installment') {
+      payload.installment = {
+        months: Number(form.installment_months),
+        feeTotal: Number(form.installment_fee || 0),
+        firstDueDate: form.installment_first_due || null,
+      }
+    }
+    if (fields.includes('account')) {
+      // adjustment: increase -> to_account_id, decrease -> from_account_id
+      if (form.adjustment_direction === 'increase') payload.to_account_id = form.from_account_id || null
+      else payload.from_account_id = form.from_account_id || null
+    }
+    return payload
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
     setSaving(true)
     try {
-      const payload = {
-        user_id: userId,
-        type: form.type,
-        amount: Number(form.amount),
-        occurred_at: new Date(form.occurred_at).toISOString(),
-        description: form.description || null,
-        note: form.note || null,
-        affects_balance: form.affects_balance,
-        from_account_id: null,
-        to_account_id: null,
-        category_id: null,
-        credit_card_id: null,
-        debt_id: null,
-        bnpl_account_id: null,
-      }
-
-      if (fields.includes('fromAccount')) payload.from_account_id = form.from_account_id || null
-      if (fields.includes('toAccount')) payload.to_account_id = form.to_account_id || null
-      if (fields.includes('category')) payload.category_id = form.category_id || null
-      if (fields.includes('creditCard')) payload.credit_card_id = form.credit_card_id || null
-      if (fields.includes('debt')) payload.debt_id = form.debt_id || null
-      if (fields.includes('bnplAccount')) payload.bnpl_account_id = form.bnpl_account_id || null
-      // Mua trả góp: caller (Transactions.jsx) thấy payload.installment thì gọi createInstallmentPlan
-      // thay vì createTransaction.
-      if (!isEditing && form.type === 'bnpl_charge' && form.plan_mode === 'installment') {
-        payload.installment = {
-          months: Number(form.installment_months),
-          feeTotal: Number(form.installment_fee || 0),
-          firstDueDate: form.installment_first_due || null,
-        }
-      }
-      if (fields.includes('account')) {
-        // adjustment: increase -> to_account_id, decrease -> from_account_id
-        if (form.adjustment_direction === 'increase') payload.to_account_id = form.from_account_id || null
-        else payload.from_account_id = form.from_account_id || null
-      }
+      const payload = buildPayload()
 
       if (isEditing) {
         await onSubmit(payload, initialData.id)
@@ -354,7 +387,17 @@ export default function TransactionForm({ accounts, categories, creditCards, deb
         </div>
       </div>
 
-      <div className="flex gap-2 justify-end">
+      <div className="flex flex-wrap gap-2 justify-end">
+        {canSaveTemplate && (
+          <button
+            type="button"
+            className="mr-auto text-sm text-brand-600 hover:underline"
+            title="Lưu loại, số tiền, tài khoản, danh mục và mô tả đang nhập thành mẫu để lần sau thêm bằng một chạm"
+            onClick={() => onSaveTemplate(buildPayload())}
+          >
+            ☆ Lưu làm mẫu
+          </button>
+        )}
         {onCancel && <button type="button" className="btn-secondary" onClick={onCancel}>Hủy</button>}
         <button type="submit" disabled={saving} className="btn-primary">
           {saving ? 'Đang lưu...' : isEditing ? 'Cập nhật giao dịch' : 'Lưu giao dịch'}

@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient'
-import { localISO } from './calculations'
+import { localISO, parseAmountSearch } from './calculations'
 import { billForDate, billForDueDate, addBillMonths } from './shopeeBill'
 
 // ---------------------------------------------------------------------------
@@ -125,7 +125,15 @@ export async function getTransactions(filters = {}) {
   if (filters.accountId) {
     query = query.or(`from_account_id.eq.${filters.accountId},to_account_id.eq.${filters.accountId}`)
   }
-  if (filters.search) query = query.ilike('description', `%${filters.search}%`)
+  if (filters.search) {
+    // Tìm trong mô tả + ghi chú; nếu gõ số tiền ("50k", "1.5tr", "50.000") thì tìm cả số tiền khớp đúng.
+    const raw = filters.search.trim()
+    const quoted = `"%${raw.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}%"`
+    const parts = [`description.ilike.${quoted}`, `note.ilike.${quoted}`]
+    const amount = parseAmountSearch(raw)
+    if (amount) parts.push(`amount.eq.${amount}`)
+    query = query.or(parts.join(','))
+  }
   if (filters.limit != null) {
     const from = filters.offset || 0
     query = query.range(from, from + filters.limit - 1)
@@ -644,5 +652,65 @@ export async function deleteInstallmentPlan(planId) {
   const { error: txErr } = await supabase.from('transactions').delete().eq('installment_plan_id', planId)
   if (txErr) throw txErr
   const { error } = await supabase.from('installment_plans').delete().eq('id', planId)
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (lưu trạng thái đã đọc của cảnh báo; nội dung cảnh báo tính ở lib/alerts.js)
+// ---------------------------------------------------------------------------
+export async function getNotifications() {
+  const since = new Date(); since.setDate(since.getDate() - 90)
+  const { data, error } = await supabase
+    .from('notifications').select('*')
+    .gte('created_at', since.toISOString())
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+// Thêm các cảnh báo mới chưa có trong bảng (khớp theo cột `type` = key của cảnh báo).
+export async function syncNotifications(userId, alerts, existing) {
+  const known = new Set(existing.map((n) => n.type))
+  const rows = alerts.filter((a) => !known.has(a.key)).map((a) => ({
+    user_id: userId, type: a.key, title: a.title, message: a.message,
+    related_table: a.relatedTable || null, related_id: a.relatedId || null,
+  }))
+  if (rows.length === 0) return []
+  const { data, error } = await supabase.from('notifications').insert(rows).select()
+  if (error) throw error
+  return data
+}
+
+export async function markNotificationsRead(ids) {
+  if (!ids.length) return
+  const { error } = await supabase.from('notifications').update({ is_read: true }).in('id', ids)
+  if (error) throw error
+}
+
+// Dọn thông báo cũ hơn 90 ngày.
+export async function pruneNotifications() {
+  const before = new Date(); before.setDate(before.getDate() - 90)
+  await supabase.from('notifications').delete().lt('created_at', before.toISOString())
+}
+
+// ---------------------------------------------------------------------------
+// Transaction templates (mẫu giao dịch hay dùng) — cần chạy migration 0006
+// ---------------------------------------------------------------------------
+export async function getTransactionTemplates() {
+  const { data, error } = await supabase
+    .from('transaction_templates').select('*')
+    .order('sort_order').order('created_at')
+  if (error) throw error
+  return data
+}
+
+export async function createTransactionTemplate(row) {
+  const { data, error } = await supabase.from('transaction_templates').insert(row).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteTransactionTemplate(id) {
+  const { error } = await supabase.from('transaction_templates').delete().eq('id', id)
   if (error) throw error
 }

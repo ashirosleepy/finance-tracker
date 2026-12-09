@@ -11,7 +11,17 @@ import {
   buildBnplBills,
   findDuplicateDebtGroups,
   computeBudgetProgress,
+  daysUntil,
+  dueUrgency,
+  nextMonthlyDate,
+  creditCardDueInfo,
+  parseAmountSearch,
+  savingsGoalProgress,
+  compareMonthlySpending,
+  templateFromPayload,
+  templateToTransaction,
 } from '../src/lib/calculations.js'
+import { buildAlerts } from '../src/lib/alerts.js'
 import { billOf, billForDate, snapDueDate, billForDueDate } from '../src/lib/shopeeBill.js'
 import {
   formatVND,
@@ -181,5 +191,124 @@ describe('Budget progress', () => {
     assert.equal(items.length, 1)
     assert.equal(items[0].budget.id, 'new')
     assert.equal(unbudgetedSpent, 500_000)
+  })
+})
+
+describe('Due date reminders', () => {
+  it('counts days and classifies urgency', () => {
+    assert.equal(daysUntil('2026-12-12', '2026-12-09'), 3)
+    assert.equal(daysUntil('2026-12-01', '2026-12-09'), -8)
+    assert.equal(dueUrgency(-1), 'overdue')
+    assert.equal(dueUrgency(0), 'today')
+    assert.equal(dueUrgency(3), 'soon')
+    assert.equal(dueUrgency(4), 'upcoming')
+  })
+
+  it('finds the next monthly date, clamping short months', () => {
+    assert.equal(nextMonthlyDate(20, '2026-12-09'), '2026-12-20')
+    assert.equal(nextMonthlyDate(9, '2026-12-09'), '2026-12-09')
+    assert.equal(nextMonthlyDate(5, '2026-12-09'), '2027-01-05')
+    assert.equal(nextMonthlyDate(31, '2027-02-10'), '2027-02-28')
+  })
+
+  it('only warns about a credit card that has a balance', () => {
+    const card = { statement_day: 5, due_day: 12, used_balance: 2_000_000 }
+    const info = creditCardDueInfo(card, '2026-12-09')
+    assert.equal(info.dueDate, '2026-12-12')
+    assert.equal(info.days, 3)
+    assert.equal(info.urgency, 'soon')
+    assert.equal(creditCardDueInfo({ ...card, used_balance: 0 }, '2026-12-09').urgency, 'upcoming')
+  })
+})
+
+describe('Amount search parsing', () => {
+  it('understands common Vietnamese amount formats', () => {
+    assert.equal(parseAmountSearch('50000'), 50_000)
+    assert.equal(parseAmountSearch('50.000'), 50_000)
+    assert.equal(parseAmountSearch('1,250,000'), 1_250_000)
+    assert.equal(parseAmountSearch('50k'), 50_000)
+    assert.equal(parseAmountSearch('1.5tr'), 1_500_000)
+    assert.equal(parseAmountSearch('2 triệu'), 2_000_000)
+    assert.equal(parseAmountSearch('cà phê'), null)
+    assert.equal(parseAmountSearch(''), null)
+  })
+})
+
+describe('Savings goal progress', () => {
+  it('computes percent, remaining and monthly saving needed', () => {
+    const p = savingsGoalProgress({ target_amount: 12_000_000, target_date: '2027-05-31' }, 6_000_000, '2026-12-09')
+    assert.equal(p.pct, 50)
+    assert.equal(p.remaining, 6_000_000)
+    assert.equal(p.monthsLeft, 6) // tháng 12 -> tháng 5, tính cả tháng hiện tại
+    assert.equal(p.monthlyNeeded, 1_000_000)
+  })
+  it('handles reached, overdue and unlinked goals', () => {
+    assert.equal(savingsGoalProgress({ target_amount: 5_000_000 }, 7_000_000).reached, true)
+    assert.equal(savingsGoalProgress({ target_amount: 5_000_000, target_date: '2026-11-01' }, 1_000_000, '2026-12-09').overdue, true)
+    assert.equal(savingsGoalProgress({ target_amount: 5_000_000 }, null), null)
+  })
+})
+
+describe('Monthly spending comparison', () => {
+  const tx = [
+    { type: 'expense', category_id: 'food', category: { name: 'Ăn uống' }, amount: 300_000, occurred_at: '2026-12-05T05:00:00Z' },
+    { type: 'expense', category_id: 'food', category: { name: 'Ăn uống' }, amount: 200_000, occurred_at: '2026-11-04T05:00:00Z' },
+    { type: 'expense', category_id: 'food', category: { name: 'Ăn uống' }, amount: 999_000, occurred_at: '2026-11-25T05:00:00Z' }, // ngoài cùng kỳ
+    { type: 'transfer', amount: 5_000_000, occurred_at: '2026-12-05T05:00:00Z' },
+  ]
+  it('compares the running month with the same period last month', () => {
+    const r = compareMonthlySpending(tx, new Date(2026, 11, 1), new Date(2026, 11, 9, 12), [
+      { id: 'b', category_id: 'food', period: 'month', period_start: '2026-01-01', amount: 1_000_000 },
+    ])
+    assert.equal(r.isCurrent, true)
+    assert.equal(r.prevRange.end, '2026-11-09')
+    const food = r.rows.find((x) => x.categoryId === 'food')
+    assert.equal(food.current, 300_000)
+    assert.equal(food.previous, 200_000)
+    assert.equal(food.pct, 50)
+    assert.equal(food.budget, 1_000_000)
+  })
+  it('compares a past month with the whole previous month', () => {
+    const r = compareMonthlySpending(tx, new Date(2026, 10, 1), new Date(2026, 11, 9))
+    assert.equal(r.isCurrent, false)
+    assert.equal(r.total.current, 1_199_000)
+  })
+})
+
+describe('Transaction templates', () => {
+  it('round-trips a complete expense template into a transaction', () => {
+    const tpl = templateFromPayload({ type: 'expense', amount: 35_000, from_account_id: 'momo', category_id: 'cafe', description: 'Cà phê' }, ' Cà phê sáng ', 'u1')
+    assert.equal(tpl.name, 'Cà phê sáng')
+    const tx = templateToTransaction({ ...tpl, id: 't1' }, 'u1', '2026-12-09T01:00:00.000Z')
+    assert.equal(tx.amount, 35_000)
+    assert.equal(tx.from_account_id, 'momo')
+    assert.equal(tx.category_id, 'cafe')
+    assert.equal(tx.description, 'Cà phê')
+  })
+  it('refuses one-tap when amount or required account is missing', () => {
+    assert.equal(templateToTransaction({ type: 'expense', amount: null, from_account_id: 'a' }, 'u1'), null)
+    assert.equal(templateToTransaction({ type: 'transfer', amount: 100, from_account_id: 'a' }, 'u1'), null)
+    assert.equal(templateToTransaction({ type: 'debt_lend', amount: 100, from_account_id: 'a' }, 'u1'), null)
+  })
+})
+
+describe('Notification alerts', () => {
+  it('collects overdue/soon items with stable keys, danger first', () => {
+    const alerts = buildAlerts({
+      today: '2026-12-09',
+      recurring: [
+        { id: 'r1', status: 'active', name: 'Tiền phòng', amount: 3_000_000, next_due_date: '2026-12-07' },
+        { id: 'r2', status: 'active', name: 'Internet', amount: 200_000, next_due_date: '2026-12-11' },
+        { id: 'r3', status: 'active', name: 'Xa', amount: 1, next_due_date: '2027-01-20' },
+        { id: 'r4', status: 'paused', name: 'Dừng', amount: 1, next_due_date: '2026-12-01' },
+      ],
+      debtBalances: [{ debt_id: 'd1', direction: 'owed_to_me', person_name: 'An', status: 'active', due_date: '2026-12-12', remaining_amount: 500_000 }],
+      creditCards: [{ credit_card_id: 'c1', name: 'VIB', statement_day: 1, due_day: 12, used_balance: 1_000_000 }],
+    })
+    assert.deepEqual(alerts.map((a) => a.key), [
+      'recurring:r1:2026-12-07', 'recurring:r2:2026-12-11', 'debt:d1:2026-12-12', 'card:c1:2026-12-12',
+    ])
+    assert.equal(alerts[0].level, 'danger')
+    assert.match(alerts[2].title, /An nợ bạn/)
   })
 })

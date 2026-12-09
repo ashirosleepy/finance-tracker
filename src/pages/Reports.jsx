@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts'
 import {
-  getTransactions, getAccountBalances, getRecurringPayments, getDebtBalances, getInstallmentPayments,
+  getAllTransactions, getAccountBalances, getRecurringPayments, getDebtBalances, getInstallmentPayments,
+  getBudgets,
 } from '../lib/queries'
 import {
   totalIncome, totalExpense, expenseByCategory, computeAssetTotals, buildForecast, installmentsByMonth,
+  compareMonthlySpending,
 } from '../lib/calculations'
 import { formatVND } from '../lib/formatters'
 
@@ -22,15 +24,17 @@ export default function Reports() {
   const [recurring, setRecurring] = useState([])
   const [debtBalances, setDebtBalances] = useState([])
   const [installments, setInstallments] = useState([]) // các kỳ trả góp CHƯA trả
+  const [budgets, setBudgets] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
-      const [tx, ab, rp, db, ins] = await Promise.all([
-        getTransactions(), getAccountBalances(), getRecurringPayments(), getDebtBalances(),
-        getInstallmentPayments({ unpaidOnly: true }),
+      // getAllTransactions lấy hết theo từng trang — getTransactions() không giới hạn sẽ bị Supabase cắt ở 1000 dòng.
+      const [tx, ab, rp, db, ins, bg] = await Promise.all([
+        getAllTransactions(), getAccountBalances(), getRecurringPayments(), getDebtBalances(),
+        getInstallmentPayments({ unpaidOnly: true }), getBudgets().catch(() => []),
       ])
-      setTransactions(tx); setAccountBalances(ab); setRecurring(rp); setDebtBalances(db); setInstallments(ins)
+      setTransactions(tx); setAccountBalances(ab); setRecurring(rp); setDebtBalances(db); setInstallments(ins); setBudgets(bg)
       setLoading(false)
     }
     load()
@@ -110,6 +114,11 @@ export default function Reports() {
       }
     })
   }, [transactions, drillMonth])
+
+  // So sánh luôn theo tháng: tháng đang xem (khi chọn "Tháng này") hoặc tháng hiện tại.
+  const compareMonth = period === 'month' ? selectedMonthDate : new Date(now.getFullYear(), now.getMonth(), 1)
+  const comparison = useMemo(() => compareMonthlySpending(transactions, compareMonth, new Date(), budgets), [transactions, compareMonth.getTime(), budgets])
+  const [showAllCompare, setShowAllCompare] = useState(false)
 
   const assets = computeAssetTotals(accountBalances)
   const forecast = buildForecast({ currentLiquid: assets.liquidTotal, recurringPayments: recurring, debtBalances, installments })
@@ -275,6 +284,72 @@ export default function Reports() {
             </ResponsiveContainer>
           )}
         </div>
+      </div>
+
+      <div className="card">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+          <div className="text-sm font-semibold text-slate-500">
+            So sánh chi tiêu — Tháng {compareMonth.getMonth() + 1}/{compareMonth.getFullYear()} vs tháng trước
+          </div>
+          {comparison.total.pct != null && (
+            <div className={`text-sm font-semibold ${comparison.total.diff > 0 ? 'text-red-600' : 'text-mint-600'}`}>
+              {comparison.total.diff > 0 ? '▲' : '▼'} {Math.abs(comparison.total.pct).toFixed(0)}% ({comparison.total.diff > 0 ? '+' : '−'}{formatVND(Math.abs(comparison.total.diff))})
+            </div>
+          )}
+        </div>
+        <div className="text-xs text-slate-400 mb-3">
+          {comparison.isCurrent
+            ? `Tháng đang chạy nên so với cùng kỳ tháng trước (${comparison.prevRange.start.slice(8)}–${comparison.prevRange.end.slice(8)}/${comparison.prevRange.start.slice(5, 7)}).`
+            : 'So với cả tháng trước.'}
+          {comparison.total.budget != null && ` Ngân sách tổng: ${formatVND(comparison.total.budget)} (đã dùng ${((comparison.total.current / comparison.total.budget) * 100).toFixed(0)}%).`}
+        </div>
+        {comparison.rows.length === 0 ? (
+          <div className="text-slate-400 text-sm py-6 text-center">Chưa có chi tiêu trong hai kỳ này.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-slate-400 border-b border-slate-100 dark:border-slate-700">
+                  <th className="py-2 pr-3">Danh mục</th>
+                  <th className="py-2 pr-3 text-right">Tháng trước</th>
+                  <th className="py-2 pr-3 text-right">Tháng này</th>
+                  <th className="py-2 pr-3 text-right">Thay đổi</th>
+                  <th className="py-2 pr-3 min-w-[140px]">Ngân sách</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(showAllCompare ? comparison.rows : comparison.rows.slice(0, 8)).map((r) => {
+                  const used = r.budget ? (r.current / r.budget) * 100 : null
+                  return (
+                    <tr key={r.key} className="border-b border-slate-50 dark:border-slate-800 last:border-0">
+                      <td className="py-2 pr-3">{r.name}</td>
+                      <td className="py-2 pr-3 text-right text-slate-500">{formatVND(r.previous)}</td>
+                      <td className="py-2 pr-3 text-right font-medium">{formatVND(r.current)}</td>
+                      <td className={`py-2 pr-3 text-right whitespace-nowrap ${r.diff > 0 ? 'text-red-600' : r.diff < 0 ? 'text-mint-600' : 'text-slate-400'}`}>
+                        {r.diff === 0 ? '—' : `${r.diff > 0 ? '▲' : '▼'} ${r.pct != null ? Math.abs(r.pct).toFixed(0) + '%' : 'mới'}`}
+                      </td>
+                      <td className="py-2 pr-3">
+                        {used == null ? <span className="text-xs text-slate-300">—</span> : (
+                          <div>
+                            <div className="w-full bg-slate-100 rounded-full h-1.5">
+                              <div className={`h-1.5 rounded-full ${used > 100 ? 'bg-red-500' : used >= 80 ? 'bg-amber-500' : 'bg-brand-500'}`} style={{ width: `${Math.min(100, used)}%` }} />
+                            </div>
+                            <div className={`text-[11px] mt-0.5 ${used > 100 ? 'text-red-600' : 'text-slate-400'}`}>{used.toFixed(0)}% / {formatVND(r.budget)}</div>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {comparison.rows.length > 8 && (
+              <button className="text-xs text-brand-600 hover:underline mt-2" onClick={() => setShowAllCompare((v) => !v)}>
+                {showAllCompare ? 'Thu gọn' : `Xem tất cả ${comparison.rows.length} danh mục`}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card">

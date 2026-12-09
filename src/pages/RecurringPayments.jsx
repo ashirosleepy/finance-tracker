@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { getRecurringPayments, createRecurringPayment, markRecurringPaymentPaid, deleteRecurringPayment, getAccounts, getCategories } from '../lib/queries'
+import { getRecurringPayments, createRecurringPayment, updateRecurringPayment, markRecurringPaymentPaid, deleteRecurringPayment, getAccounts, getCategories } from '../lib/queries'
 import { formatVND, formatDate } from '../lib/formatters'
+import { localISO, daysUntil, dueUrgency, describeDue } from '../lib/calculations'
 
-const emptyForm = { name: '', amount: '', frequency: 'monthly', interval_days: '', next_due_date: '', account_id: '', category_id: '', note: '' }
+const URGENCY_STYLE = {
+  overdue: { row: 'bg-red-50/60 dark:bg-red-950/20', badge: 'bg-red-100 text-red-700' },
+  today: { row: 'bg-amber-50/60 dark:bg-amber-950/20', badge: 'bg-amber-100 text-amber-700' },
+  soon: { row: '', badge: 'bg-amber-100 text-amber-700' },
+  upcoming: { row: '', badge: 'bg-slate-100 text-slate-500' },
+}
+
+const emptyForm = { name: '', amount: '', frequency: 'monthly', interval_days: '', next_due_date: '', account_id: '', category_id: '', note: '', status: 'active' }
 
 const FREQ_LABELS = { daily: 'Hàng ngày', weekly: 'Hàng tuần', monthly: 'Hàng tháng', yearly: 'Hàng năm', custom: 'Tùy chỉnh' }
 
@@ -14,6 +22,8 @@ export default function RecurringPayments() {
   const [categories, setCategories] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(emptyForm)
+  const [editingId, setEditingId] = useState(null)
+  const [error, setError] = useState('')
 
   async function load() {
     setItems(await getRecurringPayments())
@@ -22,20 +32,47 @@ export default function RecurringPayments() {
   }
   useEffect(() => { load() }, [])
 
+  function closeForm() {
+    setForm(emptyForm); setEditingId(null); setShowForm(false)
+  }
+
+  function handleEdit(r) {
+    setForm({
+      name: r.name || '', amount: String(r.amount ?? ''), frequency: r.frequency || 'monthly',
+      interval_days: r.interval_days ? String(r.interval_days) : '', next_due_date: r.next_due_date || '',
+      account_id: r.account_id || '', category_id: r.category_id || '', note: r.note || '', status: r.status || 'active',
+    })
+    setEditingId(r.id)
+    setError('')
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
-    await createRecurringPayment({
-      user_id: user.id, name: form.name, amount: Number(form.amount), frequency: form.frequency,
+    setError('')
+    const fields = {
+      name: form.name, amount: Number(form.amount), frequency: form.frequency,
       interval_days: form.frequency === 'custom' ? Number(form.interval_days) : null,
       next_due_date: form.next_due_date, account_id: form.account_id || null,
-      category_id: form.category_id || null, note: form.note || null,
-    })
-    setForm(emptyForm); setShowForm(false)
-    await load()
+      category_id: form.category_id || null, note: form.note || null, status: form.status,
+    }
+    try {
+      if (editingId) await updateRecurringPayment(editingId, { ...fields, updated_at: new Date().toISOString() })
+      else await createRecurringPayment({ user_id: user.id, ...fields })
+      closeForm()
+      await load()
+    } catch (err) {
+      setError('Không lưu được: ' + (err.message || err))
+    }
   }
 
   async function handleMarkPaid(rp) {
-    if (!rp.account_id) { alert('Khoản này chưa gắn tài khoản thanh toán — hãy sửa để thêm tài khoản trước.'); return }
+    if (!rp.account_id) {
+      alert('Khoản này chưa gắn tài khoản thanh toán — mở phần Sửa để chọn tài khoản trước.')
+      handleEdit(rp)
+      return
+    }
     await markRecurringPaymentPaid(user.id, rp)
     await load()
   }
@@ -51,7 +88,13 @@ export default function RecurringPayments() {
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   const yearEnd = new Date(now.getFullYear(), 11, 31)
 
-  const dueToday = items.filter((r) => r.status === 'active' && r.next_due_date === now.toISOString().slice(0, 10))
+  const today = localISO(now) // dùng giờ máy, không dùng toISOString() (lệch ngày trước 7h sáng ở VN)
+  const active = items.filter((r) => r.status === 'active')
+  const overdue = active.filter((r) => r.next_due_date < today)
+  const dueToday = active.filter((r) => r.next_due_date === today)
+  // Khoản đang chạy xếp theo hạn gần nhất, khoản tạm dừng xuống cuối.
+  const sorted = [...items].sort((a, b) =>
+    (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || a.next_due_date.localeCompare(b.next_due_date))
   const due7Days = items.filter((r) => r.status === 'active' && new Date(r.next_due_date) <= in7Days)
   const dueThisMonth = items.filter((r) => r.status === 'active' && new Date(r.next_due_date) <= monthEnd)
   const dueThisYear = items.filter((r) => r.status === 'active' && new Date(r.next_due_date) <= yearEnd)
@@ -60,8 +103,17 @@ export default function RecurringPayments() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Khoản phải trả định kỳ</h1>
-        <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Đóng' : '+ Thêm khoản'}</button>
+        <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm khoản'}</button>
       </div>
+
+      {overdue.length > 0 && (
+        <div className="card border border-red-200 text-sm text-red-600 space-y-1">
+          <div className="font-semibold">⚠ {overdue.length} khoản đã quá hạn — tổng {formatVND(overdue.reduce((s, r) => s + Number(r.amount), 0))}</div>
+          {overdue.map((r) => (
+            <div key={r.id}>“{r.name}” hạn {formatDate(r.next_due_date)} ({describeDue(daysUntil(r.next_due_date, today)).toLowerCase()})</div>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="card"><div className="text-sm text-slate-500">Hôm nay</div><div className="text-lg font-semibold">{formatVND(dueToday.reduce((s, r) => s + Number(r.amount), 0))}</div></div>
@@ -70,8 +122,11 @@ export default function RecurringPayments() {
         <div className="card"><div className="text-sm text-slate-500">Năm nay</div><div className="text-lg font-semibold">{formatVND(dueThisYear.reduce((s, r) => s + Number(r.amount), 0))}</div></div>
       </div>
 
+      {error && <div className="card text-sm text-red-600">{error}</div>}
+
       {showForm && (
         <form onSubmit={handleSubmit} className="card grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {editingId && <div className="sm:col-span-2 text-sm font-medium">Sửa khoản phải trả</div>}
           <div className="sm:col-span-2">
             <label className="label">Tên khoản</label>
             <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -110,11 +165,21 @@ export default function RecurringPayments() {
               {categories.filter(c => c.kind === 'expense').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div className="sm:col-span-2">
+          <div>
+            <label className="label">Trạng thái</label>
+            <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+              <option value="active">Đang áp dụng</option>
+              <option value="paused">Tạm dừng</option>
+            </select>
+          </div>
+          <div>
             <label className="label">Ghi chú</label>
             <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
-          <div className="sm:col-span-2 flex justify-end"><button className="btn-primary">Lưu</button></div>
+          <div className="sm:col-span-2 flex justify-end gap-3">
+            <button type="button" className="text-sm text-slate-400 hover:text-slate-600" onClick={closeForm}>Hủy</button>
+            <button className="btn-primary">{editingId ? 'Cập nhật' : 'Lưu'}</button>
+          </div>
         </form>
       )}
 
@@ -130,18 +195,31 @@ export default function RecurringPayments() {
             </tr>
           </thead>
           <tbody>
-            {items.map((r) => (
-              <tr key={r.id} className="border-b border-slate-50 last:border-0">
+            {sorted.map((r) => {
+              const days = daysUntil(r.next_due_date, today)
+              const urgency = r.status === 'active' ? dueUrgency(days, 3) : 'upcoming'
+              const style = URGENCY_STYLE[urgency]
+              return (
+              <tr key={r.id} className={`border-b border-slate-50 last:border-0 ${style.row} ${r.status !== 'active' ? 'opacity-60' : ''}`}>
                 <td className="py-2 pr-3">{r.name}<div className="text-xs text-slate-400">{r.account?.name}{r.category?.name ? ` · ${r.category.name}` : ''}</div></td>
                 <td className="py-2 pr-3">{formatVND(r.amount)}</td>
                 <td className="py-2 pr-3">{FREQ_LABELS[r.frequency]}</td>
-                <td className="py-2 pr-3">{formatDate(r.next_due_date)}</td>
+                <td className="py-2 pr-3">
+                  {formatDate(r.next_due_date)}
+                  <div className="mt-0.5">
+                    {r.status === 'active'
+                      ? <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${style.badge}`}>{describeDue(days)}</span>
+                      : <span className="text-xs text-slate-400">Tạm dừng</span>}
+                  </div>
+                </td>
                 <td className="py-2 pr-3 text-right whitespace-nowrap">
-                  <button className="text-xs text-brand-600 mr-3" onClick={() => handleMarkPaid(r)}>Đã trả</button>
+                  {r.status === 'active' && <button className="text-xs text-brand-600 mr-3" onClick={() => handleMarkPaid(r)}>Đã trả</button>}
+                  <button className="text-xs text-slate-400 hover:text-blue-600 mr-3" onClick={() => handleEdit(r)}>Sửa</button>
                   <button className="text-xs text-slate-400 hover:text-red-600" onClick={() => handleDelete(r.id)}>Xóa</button>
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>

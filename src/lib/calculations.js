@@ -316,3 +316,195 @@ export function computeBudgetProgress(budgets = [], transactions = [], monthDate
 
   return { items, totalSpent, unbudgetedSpent }
 }
+
+// ---------------------------------------------------------------------------
+// Nhắc hạn thanh toán
+// ---------------------------------------------------------------------------
+// Số ngày từ hôm nay (theo giờ máy) tới một ngày ISO 'YYYY-MM-DD'. Âm = đã quá hạn.
+export function daysUntil(isoDate, today = localISO()) {
+  if (!isoDate) return null
+  const [y1, m1, d1] = isoDate.slice(0, 10).split('-').map(Number)
+  const [y2, m2, d2] = today.slice(0, 10).split('-').map(Number)
+  return Math.round((Date.UTC(y1, m1 - 1, d1) - Date.UTC(y2, m2 - 1, d2)) / 86_400_000)
+}
+
+// 'overdue' | 'today' | 'soon' | 'upcoming'
+export function dueUrgency(days, soonDays = 3) {
+  if (days == null) return 'upcoming'
+  if (days < 0) return 'overdue'
+  if (days === 0) return 'today'
+  if (days <= soonDays) return 'soon'
+  return 'upcoming'
+}
+
+export function describeDue(days) {
+  if (days == null) return ''
+  if (days < 0) return `Quá hạn ${-days} ngày`
+  if (days === 0) return 'Đến hạn hôm nay'
+  if (days === 1) return 'Còn 1 ngày'
+  return `Còn ${days} ngày`
+}
+
+// Ngày `day` gần nhất tính từ hôm nay (kể cả hôm nay); tháng ngắn thì lấy ngày cuối tháng.
+export function nextMonthlyDate(day, today = localISO()) {
+  const [y, m, d] = today.slice(0, 10).split('-').map(Number)
+  const pick = (year, month) => {
+    const last = new Date(year, month + 1, 0).getDate()
+    return localISO(new Date(year, month, Math.min(day, last)))
+  }
+  const thisMonth = pick(y, m - 1)
+  return thisMonth.slice(8, 10) >= String(d).padStart(2, '0') ? thisMonth : pick(y, m)
+}
+
+// Ngày chốt sao kê và hạn thanh toán sắp tới của thẻ tín dụng.
+export function creditCardDueInfo(card, today = localISO()) {
+  if (!card?.due_day) return null
+  const dueDate = nextMonthlyDate(card.due_day, today)
+  const statementDate = card.statement_day ? nextMonthlyDate(card.statement_day, today) : null
+  const days = daysUntil(dueDate, today)
+  const hasBalance = Number(card.used_balance) > 0
+  return { dueDate, statementDate, days, urgency: hasBalance ? dueUrgency(days, 5) : 'upcoming', hasBalance }
+}
+
+// ---------------------------------------------------------------------------
+// Tìm theo số tiền: "50000", "50.000", "50,000", "50k", "1tr", "1.5tr", "2 triệu"
+// ---------------------------------------------------------------------------
+export function parseAmountSearch(text) {
+  if (!text) return null
+  const s = String(text).trim().toLowerCase().replace(/\s+/g, '').replace(/₫|đ|vnd$/g, '')
+  const m = s.match(/^(\d+(?:[.,]\d+)*)(k|nghìn|ngàn|tr|triệu|m)?$/)
+  if (!m) return null
+  let [, num, unit] = m
+  let value
+  if (unit) {
+    value = Number(num.replace(',', '.')) // "1.5tr" / "1,5tr"
+    if (!Number.isFinite(value)) return null
+    value *= unit === 'k' || unit === 'nghìn' || unit === 'ngàn' ? 1_000 : 1_000_000
+  } else {
+    value = Number(num.replace(/[.,]/g, '')) // "50.000" -> 50000
+  }
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : null
+}
+
+// ---------------------------------------------------------------------------
+// Tiến độ mục tiêu tiết kiệm
+// ---------------------------------------------------------------------------
+// current = số dư hiện tại của tài khoản tiết kiệm liên kết (null nếu không liên kết).
+// Trả về % đạt, còn thiếu, số tháng còn lại tới hạn và số tiền cần để dành mỗi tháng.
+export function savingsGoalProgress(goal, current, today = localISO()) {
+  const target = Number(goal?.target_amount) || 0
+  if (!target || current == null) return null
+  const saved = Math.max(0, Number(current) || 0)
+  const remaining = Math.max(0, target - saved)
+  const pct = Math.min(100, (saved / target) * 100)
+  let monthsLeft = null
+  let monthlyNeeded = null
+  let overdue = false
+  if (goal.target_date) {
+    const days = daysUntil(goal.target_date, today)
+    if (days < 0) overdue = remaining > 0
+    else {
+      // Tính cả tháng hiện tại; tối thiểu 1 tháng để tránh chia cho 0.
+      const [ty, tm] = goal.target_date.split('-').map(Number)
+      const [cy, cm] = today.split('-').map(Number)
+      monthsLeft = Math.max(1, (ty - cy) * 12 + (tm - cm) + 1)
+      monthlyNeeded = remaining > 0 ? Math.ceil(remaining / monthsLeft) : 0
+    }
+  }
+  return { target, saved, remaining, pct, reached: remaining === 0, monthsLeft, monthlyNeeded, overdue }
+}
+
+// ---------------------------------------------------------------------------
+// So sánh chi tiêu theo danh mục: tháng đang xem vs tháng trước
+// ---------------------------------------------------------------------------
+// Nếu đang xem tháng hiện tại (chưa hết tháng) thì so với CÙNG KỲ tháng trước
+// (từ ngày 1 tới cùng ngày), để không so nửa tháng với cả tháng.
+// budgets (tùy chọn) để kèm cột ngân sách vs thực chi.
+export function compareMonthlySpending(transactions = [], monthDate = new Date(), now = new Date(), budgets = []) {
+  const y = monthDate.getFullYear()
+  const m = monthDate.getMonth()
+  const isCurrent = y === now.getFullYear() && m === now.getMonth()
+  const curStart = new Date(y, m, 1)
+  const curEnd = isCurrent ? new Date(y, m, now.getDate(), 23, 59, 59, 999) : new Date(y, m + 1, 0, 23, 59, 59, 999)
+  const prevLastDay = new Date(y, m, 0).getDate()
+  const prevStart = new Date(y, m - 1, 1)
+  const prevEndDay = isCurrent ? Math.min(now.getDate(), prevLastDay) : prevLastDay
+  const prevEnd = new Date(y, m - 1, prevEndDay, 23, 59, 59, 999)
+
+  const rows = {}
+  const add = (t, field) => {
+    const key = t.category_id || '__none__'
+    if (!rows[key]) rows[key] = { key, categoryId: t.category_id || null, name: t.category?.name || 'Khác', current: 0, previous: 0 }
+    rows[key][field] += Number(t.amount) || 0
+  }
+  for (const t of transactions) {
+    if (!EXPENSE_TYPES.has(t.type)) continue
+    const d = new Date(t.occurred_at)
+    if (d >= curStart && d <= curEnd) add(t, 'current')
+    else if (d >= prevStart && d <= prevEnd) add(t, 'previous')
+  }
+
+  const { items } = computeBudgetProgress(budgets, [], new Date(y, m, 15))
+  const budgetBy = Object.fromEntries(items.filter((i) => i.categoryId).map((i) => [i.categoryId, i.limit]))
+  const totalBudget = items.find((i) => i.categoryId === null)?.limit ?? null
+
+  const list = Object.values(rows).map((r) => ({
+    ...r,
+    diff: r.current - r.previous,
+    pct: r.previous > 0 ? ((r.current - r.previous) / r.previous) * 100 : null,
+    budget: r.categoryId ? budgetBy[r.categoryId] ?? null : null,
+  })).sort((a, b) => b.current - a.current || b.previous - a.previous)
+
+  const current = list.reduce((s, r) => s + r.current, 0)
+  const previous = list.reduce((s, r) => s + r.previous, 0)
+  return {
+    rows: list,
+    total: { current, previous, diff: current - previous, pct: previous > 0 ? ((current - previous) / previous) * 100 : null, budget: totalBudget },
+    isCurrent,
+    prevRange: { start: localISO(prevStart), end: localISO(prevEnd) },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mẫu giao dịch hay dùng
+// ---------------------------------------------------------------------------
+// Chỉ các loại đơn giản (không gồm nợ, điều chỉnh, trả góp, trả nợ trả sau).
+export const TEMPLATE_TYPES = ['expense', 'income', 'transfer', 'credit_card_charge', 'credit_card_payment', 'bnpl_charge']
+
+// Trường bắt buộc để thêm ngay bằng một chạm, theo loại giao dịch.
+const TEMPLATE_REQUIRED = {
+  expense: ['from_account_id'],
+  income: ['to_account_id'],
+  transfer: ['from_account_id', 'to_account_id'],
+  credit_card_charge: ['credit_card_id'],
+  credit_card_payment: ['from_account_id', 'credit_card_id'],
+  bnpl_charge: ['bnpl_account_id'],
+}
+
+const TEMPLATE_FIELDS = ['from_account_id', 'to_account_id', 'category_id', 'credit_card_id', 'bnpl_account_id']
+
+// Payload giao dịch (từ form) -> dòng mẫu để lưu.
+export function templateFromPayload(payload, name, userId) {
+  const row = {
+    user_id: userId, name: (name || payload.description || 'Mẫu').trim(), type: payload.type,
+    amount: Number(payload.amount) > 0 ? Number(payload.amount) : null,
+    description: payload.description || null, note: payload.note || null,
+  }
+  for (const f of TEMPLATE_FIELDS) row[f] = payload[f] || null
+  return row
+}
+
+// Mẫu -> payload giao dịch tạo ngay lúc này. Trả về null nếu mẫu thiếu số tiền
+// hoặc thiếu tài khoản bắt buộc (khi đó mở form điền sẵn để người dùng bổ sung).
+export function templateToTransaction(tpl, userId, occurredAt = new Date().toISOString()) {
+  if (!tpl || !TEMPLATE_TYPES.includes(tpl.type)) return null
+  if (!(Number(tpl.amount) > 0)) return null
+  if ((TEMPLATE_REQUIRED[tpl.type] || []).some((f) => !tpl[f])) return null
+  const tx = {
+    user_id: userId, type: tpl.type, amount: Number(tpl.amount), occurred_at: occurredAt,
+    description: tpl.description || tpl.name || null, note: tpl.note || null, affects_balance: true,
+    from_account_id: null, to_account_id: null, category_id: null, credit_card_id: null, debt_id: null, bnpl_account_id: null,
+  }
+  for (const f of TEMPLATE_FIELDS) tx[f] = tpl[f] || null
+  return tx
+}

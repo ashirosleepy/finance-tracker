@@ -1,0 +1,21 @@
+{
+  "name": "Quản lý tài chính cá nhân",
+  "short_name": "Tài chính",
+  "description": "Sổ thu chi cá nhân",
+  "lang": "vi",
+  "start_url": "./transactions",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#e0525e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Thêm giao dịch", "url": "./transactions?new=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tổng quan", "url": "./dashboard" }
+  ]
+}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getCreditCardBalances, getCreditCards, createCreditCard, updateCreditCard, deleteCreditCard } from '../lib/queries'
-import { formatVND } from '../lib/formatters'
+import { formatVND, formatDate } from '../lib/formatters'
+import { creditCardDueInfo, describeDue } from '../lib/calculations'
+
+const DUE_TEXT = { overdue: 'text-red-600', today: 'text-red-600', soon: 'text-amber-600', upcoming: 'text-slate-400' }
 
 const emptyForm = { name: '', credit_limit: '', statement_day: '5', due_day: '20', note: '' }
 
@@ -115,9 +118,20 @@ export default function CreditCards() {
                 <div className={`h-2 rounded-full ${pct > 80 ? 'bg-red-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
               </div>
               <div className="text-xs text-slate-400 mt-2">Khả dụng: {formatVND(c.credit_limit - c.used_balance)}</div>
-              {c.statement_day && (
-                <div className="text-xs text-slate-400">Chốt sao kê ngày {c.statement_day} · Hạn trả ngày {c.due_day}</div>
-              )}
+              {(() => {
+                const info = creditCardDueInfo(c)
+                if (!info) return null
+                return (
+                  <div className="text-xs mt-1 space-y-0.5">
+                    <div className="text-slate-400">
+                      Chốt sao kê ngày {c.statement_day}{info.statementDate ? ` (kỳ tới ${formatDate(info.statementDate)})` : ''}
+                    </div>
+                    <div className={`${DUE_TEXT[info.urgency]} ${info.urgency !== 'upcoming' ? 'font-semibold' : ''}`}>
+                      Hạn trả {formatDate(info.dueDate)} · {info.hasBalance ? describeDue(info.days) : 'không có dư nợ'}
+                    </div>
+                  </div>
+                )
+              })()}
               <div className="flex gap-3 text-xs mt-3">
                 <button className="text-slate-400 hover:text-blue-600" onClick={() => handleEdit(c)}>Sửa</button>
                 <button className="text-slate-400 hover:text-red-600" onClick={() => handleDelete(c)}>Xóa</button>

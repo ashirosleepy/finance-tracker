@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   getAccountBalances, getDebtBalances, getCreditCardBalances,
-  getTransactions, getRecurringPayments, getBnplBalances, getInstallmentPayments, getBudgets, getCategories,
+  getAllTransactions, getRecurringPayments, getBnplBalances, getInstallmentPayments, getBudgets, getCategories, getCreditCards,
 } from '../lib/queries'
 import {
   computeAssetTotals, computeLiabilityTotals, computeNetWorth,
   totalIncome, totalExpense, startOfWeek, startOfMonth, startOfYear,
-  computeBnplTotals, installmentsDueInMonth, installmentStatus, computeBudgetProgress,
+  computeBnplTotals, installmentsDueInMonth, installmentStatus, computeBudgetProgress, creditCardDueInfo, describeDue,
 } from '../lib/calculations'
 import { formatVND, formatDate, ACCOUNT_TYPE_LABELS } from '../lib/formatters'
 import StatCard from '../components/StatCard'
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [installments, setInstallments] = useState([]) // các kỳ trả góp CHƯA trả
   const [budgets, setBudgets] = useState([])
   const [categories, setCategories] = useState([])
+  const [cardInfo, setCardInfo] = useState([])
   const [showSensitive, setShowSensitive] = useState(false)
 
   const mask = (value) => (showSensitive ? formatVND(value) : '••••••••')
@@ -30,7 +31,7 @@ export default function Dashboard() {
     async function load() {
       const [ab, db, cb, tx, rp, bb, ins] = await Promise.all([
         getAccountBalances(), getDebtBalances(), getCreditCardBalances(),
-        getTransactions(), getRecurringPayments(),
+        getAllTransactions({ fromDate: `${new Date().getFullYear() - 1}-12-24` }) /* đủ cho tuần/tháng/năm, không bị giới hạn 1000 dòng */, getRecurringPayments(),
         getBnplBalances(), getInstallmentPayments({ unpaidOnly: true }),
       ])
       setAccountBalances(ab); setDebtBalances(db); setCreditCardBalances(cb)
@@ -39,8 +40,8 @@ export default function Dashboard() {
       setLoading(false)
       // Ngân sách tải riêng để lỗi ở đây không làm hỏng cả dashboard.
       try {
-        const [bg, cat] = await Promise.all([getBudgets(), getCategories()])
-        setBudgets(bg); setCategories(cat)
+        const [bg, cat, cards] = await Promise.all([getBudgets(), getCategories(), getCreditCards()])
+        setBudgets(bg); setCategories(cat); setCardInfo(cards)
       } catch { /* bỏ qua */ }
     }
     load()
@@ -76,6 +77,10 @@ export default function Dashboard() {
   const soonInstallments = installments.filter((p) => installmentStatus(p) === 'soon')
   const budgetWarnings = computeBudgetProgress(budgets, transactions, now).items.filter((i) => i.status !== 'ok')
   const budgetName = (id) => (id ? categories.find((c) => c.id === id)?.name || 'Danh mục' : 'Tổng chi tiêu tháng')
+  const cardDueWarnings = creditCardBalances
+    .map((b) => ({ ...cardInfo.find((c) => c.id === b.credit_card_id), ...b }))
+    .map((c) => ({ card: c, info: creditCardDueInfo(c) }))
+    .filter((x) => x.info && x.info.urgency !== 'upcoming')
   const limitWarnings = bnplBalances.filter((b) => b.credit_limit > 0 && b.used_balance / b.credit_limit >= 0.8)
 
   if (loading) return <div className="text-brand-400 font-bold animate-pulse text-center py-16">Đang tải dữ liệu... (๑•̀ㅂ•́)و✧</div>
@@ -149,7 +154,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {(upcomingRecurring.length > 0 || dueDebts.length > 0 || overdueDebts.length > 0 || overdueInstallments.length > 0 || soonInstallments.length > 0 || limitWarnings.length > 0 || budgetWarnings.length > 0) && (
+      {(upcomingRecurring.length > 0 || dueDebts.length > 0 || overdueDebts.length > 0 || overdueInstallments.length > 0 || soonInstallments.length > 0 || limitWarnings.length > 0 || budgetWarnings.length > 0 || cardDueWarnings.length > 0) && (
         <div>
           <h2 className="section-title">Cảnh báo</h2>
           <div className="card space-y-2">
@@ -171,6 +176,11 @@ export default function Dashboard() {
             {soonInstallments.map((p) => (
               <div key={p.id} className="text-sm text-amber-600">
                 ⏰ Trả góp "{p.plan?.name}" kỳ {p.period_no}/{p.plan?.months} đến hạn {formatDate(p.due_date)} — {formatVND(p.amount)}
+              </div>
+            ))}
+            {cardDueWarnings.map(({ card, info }) => (
+              <div key={card.credit_card_id} className={`text-sm ${info.urgency === 'soon' ? 'text-amber-600' : 'text-red-600'}`}>
+                💳 Thẻ {card.name} hạn trả {formatDate(info.dueDate)} ({describeDue(info.days).toLowerCase()}) — dư nợ {formatVND(card.used_balance)}
               </div>
             ))}
             {budgetWarnings.map((i) => (

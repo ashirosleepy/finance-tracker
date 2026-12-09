@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ThemeToggle from './ThemeToggle'
+import NotificationBell from './NotificationBell'
 import Mascot from './Mascot'
 import Petals from './Petals'
 
@@ -95,7 +96,10 @@ export default function Layout() {
               </div>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <NotificationBell />
+            <ThemeToggle />
+          </div>
         </div>
 
         <nav className="no-scrollbar nav-snap flex md:flex-col overflow-x-auto md:overflow-y-auto px-2 pt-1 pb-2.5 md:py-2 gap-1.5 flex-1">

@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
   getAccounts, getCategories, getCreditCardBalances, getDebtBalances,
   getTransactions, createTransaction, updateTransaction, deleteTransaction,
   getBnplBalances, createInstallmentPlan,
+  getTransactionTemplates, createTransactionTemplate, deleteTransactionTemplate,
 } from '../lib/queries'
+import { templateFromPayload } from '../lib/calculations'
+import QuickTemplates from '../components/QuickTemplates'
 import { TRANSACTION_TYPE_LABELS } from '../lib/formatters'
 import TransactionForm from '../components/TransactionForm'
 import TransactionTable from '../components/TransactionTable'
@@ -23,6 +27,13 @@ export default function Transactions() {
   const [showForm, setShowForm] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState(null)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [searchInput, setSearchInput] = useState('') // chữ đang gõ; chỉ đẩy vào filters sau 300ms ngừng gõ
+  const requestId = useRef(0) // bỏ qua kết quả của lần tìm cũ về muộn
+  const [templates, setTemplates] = useState([])
+  const [templatesUnavailable, setTemplatesUnavailable] = useState(false)
+  const [prefill, setPrefill] = useState(null) // mẫu đang điền sẵn vào form
+  const [toast, setToast] = useState(null) // { message, undo? }
+  const toastTimer = useRef(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(false)
@@ -49,8 +60,10 @@ export default function Transactions() {
   }
 
   async function loadTransactions() {
+    const id = ++requestId.current
     setLoading(true)
     const tx = await getTransactions(buildFilterQuery({ offset: 0 }))
+    if (id !== requestId.current) return
     setTransactions(tx)
     setHasMore(tx.length === PAGE_SIZE)
     setLoading(false)
@@ -67,12 +80,89 @@ export default function Transactions() {
     }
   }
 
-  useEffect(() => { loadAll() }, [])
+  const [searchParams, setSearchParams] = useSearchParams()
+  async function loadTemplates() {
+    try {
+      setTemplates(await getTransactionTemplates())
+      setTemplatesUnavailable(false)
+    } catch {
+      setTemplatesUnavailable(true) // thường do chưa chạy migration 0006
+    }
+  }
+
+  function showToast(t) {
+    clearTimeout(toastTimer.current)
+    setToast(t)
+    toastTimer.current = setTimeout(() => setToast(null), 6000)
+  }
+
+  async function handleQuickAdd(tpl, tx) {
+    try {
+      const created = await createTransaction(tx)
+      setTransactions((list) => [created, ...list])
+      loadAll()
+      showToast({
+        message: `Đã thêm “${tpl.name}”`,
+        undo: async () => {
+          setToast(null)
+          setTransactions((list) => list.filter((t) => t.id !== created.id))
+          try { await deleteTransaction(created.id); loadAll() } catch { await loadTransactions() }
+        },
+      })
+    } catch (err) {
+      alert('Không thể thêm giao dịch từ mẫu: ' + (err.message || err))
+    }
+  }
+
+  function handleOpenTemplate(tpl) {
+    setEditingTransaction(null)
+    setPrefill(tpl)
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function handleSaveTemplate(payload) {
+    if (!(payload.amount > 0) && !confirm('Mẫu chưa có số tiền — mỗi lần dùng sẽ mở form để nhập số tiền. Vẫn lưu?')) return
+    const name = window.prompt('Tên mẫu (vd: Cà phê sáng):', payload.description || '')
+    if (name == null || !name.trim()) return
+    try {
+      await createTransactionTemplate({ ...templateFromPayload(payload, name, user.id), sort_order: templates.length })
+      await loadTemplates()
+      showToast({ message: `Đã lưu mẫu “${name.trim()}”` })
+    } catch (err) {
+      alert(templatesUnavailable
+        ? 'Chưa lưu được: cần chạy migration 0006_transaction_templates.sql trên Supabase trước.'
+        : 'Không lưu được mẫu: ' + (err.message || err))
+    }
+  }
+
+  async function handleDeleteTemplate(tpl) {
+    if (!confirm(`Xóa mẫu “${tpl.name}”? Các giao dịch đã tạo từ mẫu không bị ảnh hưởng.`)) return
+    setTemplates((list) => list.filter((t) => t.id !== tpl.id))
+    try { await deleteTransactionTemplate(tpl.id) } catch { await loadTemplates() }
+  }
+
+  useEffect(() => { loadAll(); loadTemplates() }, [])
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
+  // Mở sẵn form khi vào từ lối tắt "Thêm giao dịch" của app cài trên điện thoại (?new=1).
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      setEditingTransaction(null); setShowForm(true)
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams])
   useEffect(() => { loadTransactions() }, [filters])
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setFilters((f) => (f.search === searchInput.trim() ? f : { ...f, search: searchInput.trim() }))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [searchInput])
 
   async function handleSubmit(payload, id) {
     setShowForm(false)
     setEditingTransaction(null)
+    setPrefill(null)
 
     if (id) {
       // Optimistic update: patch the row in place immediately
@@ -130,6 +220,7 @@ export default function Transactions() {
   }
 
   function handleEdit(tx) {
+    setPrefill(null)
     setEditingTransaction(tx)
     setShowForm(true)
   }
@@ -137,6 +228,7 @@ export default function Transactions() {
   function handleCloseForm() {
     setShowForm(false)
     setEditingTransaction(null)
+    setPrefill(null)
   }
 
   async function handleDelete(id) {
@@ -170,18 +262,30 @@ export default function Transactions() {
       {showForm && (
         <TransactionForm
           accounts={accounts} categories={categories} creditCards={creditCards} debts={debts} bnplAccounts={bnplAccounts}
-          userId={user.id} initialData={editingTransaction}
-          onSubmit={handleSubmit} onCancel={handleCloseForm}
+          userId={user.id} initialData={editingTransaction} prefill={prefill}
+          onSubmit={handleSubmit} onCancel={handleCloseForm} onSaveTemplate={handleSaveTemplate}
         />
+      )}
+
+      <QuickTemplates
+        templates={templates} userId={user.id} unavailable={templatesUnavailable}
+        onQuickAdd={handleQuickAdd} onOpen={handleOpenTemplate} onDelete={handleDeleteTemplate}
+      />
+
+      {toast && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-slate-800 text-white text-sm px-4 py-3 shadow-xl safe-bottom">
+          <span>{toast.message}</span>
+          {toast.undo && <button className="font-semibold text-brand-300 hover:underline" onClick={toast.undo}>Hoàn tác</button>}
+        </div>
       )}
 
       <div className="card grid grid-cols-2 gap-2.5 overflow-hidden sm:flex sm:flex-wrap sm:items-end sm:gap-2.5">
         <div className="col-span-2 sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
           <input
             className="input py-2.5"
-            placeholder="Tìm theo mô tả..."
-            value={filters.search}
-            onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+            placeholder="Tìm mô tả, ghi chú hoặc số tiền (50k, 1.5tr)..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
           />
         </div>
         <select className="input min-w-0 py-2.5 sm:w-[155px]" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
@@ -222,7 +326,7 @@ export default function Transactions() {
         </div>
         {hasActiveFilters && (
           <button
-            onClick={() => setFilters(EMPTY_FILTERS)}
+            onClick={() => { setFilters(EMPTY_FILTERS); setSearchInput('') }}
             className="col-span-2 sm:col-span-1 py-2 px-2 text-sm font-bold text-brand-600 hover:text-brand-700 dark:text-brand-300 underline underline-offset-2"
           >
             Xóa lọc

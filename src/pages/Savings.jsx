@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getAccountBalances, getSavingsGoals, createSavingsGoal, updateSavingsGoal, deleteSavingsGoal } from '../lib/queries'
-import { computeAssetTotals } from '../lib/calculations'
+import { computeAssetTotals, savingsGoalProgress } from '../lib/calculations'
 import { formatVND, formatDate } from '../lib/formatters'
 
 const emptyForm = { account_id: '', name: '', target_amount: '', target_date: '', note: '' }
@@ -158,6 +158,33 @@ export default function Savings() {
                 </div>
                 {g.target_amount && <div className="text-sm text-slate-500 mt-1">Mục tiêu: {mask(g.target_amount)}</div>}
                 {g.target_date && <div className="text-xs text-slate-400">Hạn: {formatDate(g.target_date)}</div>}
+                {(() => {
+                  const acc = accounts.find((a) => a.account_id === g.account_id)
+                  if (!g.target_amount) return null
+                  if (!acc) return <div className="text-xs text-slate-400 mt-2">Liên kết một tài khoản tiết kiệm để theo dõi tiến độ.</div>
+                  const p = savingsGoalProgress(g, acc.current_balance)
+                  if (!p) return null
+                  return (
+                    <div className="mt-2">
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>Đã có {mask(p.saved)}</span>
+                        <span className="font-semibold">{p.pct.toFixed(0)}%</span>
+                      </div>
+                      <div className="w-full bg-slate-100 rounded-full h-2 mt-1">
+                        <div className={`h-2 rounded-full ${p.reached ? 'bg-emerald-500' : p.overdue ? 'bg-red-500' : 'bg-brand-500'}`} style={{ width: `${p.pct}%` }} />
+                      </div>
+                      <div className={`text-xs mt-1.5 ${p.overdue ? 'text-red-600' : p.reached ? 'text-emerald-600' : 'text-slate-500'}`}>
+                        {p.reached
+                          ? '🎉 Đã đạt mục tiêu!'
+                          : p.overdue
+                            ? `Đã quá hạn, còn thiếu ${mask(p.remaining)}`
+                            : p.monthlyNeeded != null
+                              ? `Còn thiếu ${mask(p.remaining)} · cần để dành ${mask(p.monthlyNeeded)}/tháng trong ${p.monthsLeft} tháng`
+                              : `Còn thiếu ${mask(p.remaining)}`}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
             ))}
           </div>
