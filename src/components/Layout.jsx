@@ -6,10 +6,10 @@ import Petals from './Petals'
 
 function NavIcon({ name }) {
   const cls = 'w-[18px] h-[18px] shrink-0'
-  const props = { className: cls, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  const props = { className: cls, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'square', strokeLinejoin: 'miter' }
   switch (name) {
     case 'dashboard':
-      return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
+      return <svg {...props}><rect x="3" y="3" width="7" height="9" /><rect x="14" y="3" width="7" height="5" /><rect x="14" y="12" width="7" height="9" /><rect x="3" y="16" width="7" height="5" /></svg>
     case 'transactions':
       return <svg {...props}><path d="M7 10h14l-4-4" /><path d="M17 14H3l4 4" /></svg>
     case 'accounts':
@@ -17,11 +17,11 @@ function NavIcon({ name }) {
     case 'debts':
       return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
     case 'credit-cards':
-      return <svg {...props}><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+      return <svg {...props}><rect x="2" y="5" width="20" height="14" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
     case 'bnpl':
       return <svg {...props}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
     case 'installments':
-      return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+      return <svg {...props}><rect x="3" y="4" width="18" height="18" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
     case 'recurring':
       return <svg {...props}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>
     case 'savings':
@@ -54,18 +54,25 @@ export default function Layout() {
   return (
     <div className="relative min-h-screen flex flex-col md:flex-row">
       <Petals />
-      <aside className="sticky top-0 z-20 md:h-screen md:w-64 shrink-0 flex flex-col backdrop-blur-xl bg-white/70 border-b-2 md:border-b-0 md:border-r-2 border-white/80 shadow-kawaii dark:bg-slate-900/75 dark:border-slate-700/60">
-        <div className="plaid-strip" aria-hidden="true" />
-        <div className="px-4 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-sakura-100 to-brand-100 dark:from-sakura-500/20 dark:to-brand-500/20 ring-2 ring-white dark:ring-slate-700 shadow-sm flex items-center justify-center animate-float">
-              <Mascot className="w-10 h-10" />
+      <aside className="sticky top-0 z-20 md:h-screen md:w-64 shrink-0 flex flex-col bg-brand-100 border-b-[4px] md:border-b-0 md:border-r-[4px] border-brand-500 shadow-kawaii dark:bg-slate-900 dark:border-brand-700">
+        {/* Thanh tiêu đề cửa sổ (đệm tai thỏ trên điện thoại) */}
+        <div className="titlebar safe-top" aria-hidden="true">
+          <span>tai_chinh.exe</span>
+          <span className="titlebar-btns">
+            <i className="titlebar-btn">II</i>
+            <i className="titlebar-btn">v</i>
+          </span>
+        </div>
+        <div className="px-3 py-2 md:px-4 md:py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-11 h-11 md:w-12 md:h-12 shrink-0 bg-brand-300 border-[3px] border-white outline outline-[3px] outline-brand-500 flex items-center justify-center animate-float">
+              <Mascot className="w-9 h-9 md:w-10 md:h-10" />
             </span>
-            <div>
-              <div className="font-display font-bold leading-tight text-base bg-gradient-to-r from-sakura-500 to-brand-600 bg-clip-text text-transparent">
+            <div className="min-w-0">
+              <div className="font-display leading-none text-xl md:text-2xl text-brand-600 dark:text-brand-300 truncate">
                 Tài chính ✧
               </div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 leading-tight">
+              <div className="hidden md:block text-sm text-slate-500 dark:text-slate-400 leading-tight">
                 Sổ thu chi của bạn
               </div>
             </div>
@@ -73,16 +80,16 @@ export default function Layout() {
           <ThemeToggle />
         </div>
 
-        <nav className="no-scrollbar flex md:flex-col overflow-x-auto md:overflow-y-auto px-2.5 pb-2.5 md:py-2 gap-1 flex-1">
+        <nav className="no-scrollbar nav-snap flex md:flex-col overflow-x-auto md:overflow-y-auto px-2 pt-1 pb-2.5 md:py-2 gap-1.5 flex-1">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `whitespace-nowrap px-3 py-2.5 rounded-2xl text-sm font-bold min-h-[42px] flex items-center gap-2.5 transition-all duration-150 ${
+                `whitespace-nowrap px-3 py-2 text-base min-h-[44px] flex items-center gap-2 border-[3px] transition-transform duration-75 ${
                   isActive
-                    ? 'bg-gradient-to-r from-sakura-100 to-brand-100 text-brand-700 shadow-sm shadow-brand-500/15 ring-1 ring-white dark:from-sakura-500/15 dark:to-brand-500/20 dark:text-brand-200 dark:ring-white/5'
-                    : 'text-slate-600 hover:bg-white/70 hover:text-brand-700 hover:translate-x-0.5 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-brand-200'
+                    ? 'bg-brand-500 text-white border-white outline outline-[3px] outline-brand-500 dark:border-slate-900'
+                    : 'bg-white/70 text-slate-700 border-transparent hover:bg-white hover:border-brand-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-brand-700'
                 }`
               }
             >
@@ -92,23 +99,24 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="hidden md:block mt-auto p-3.5 border-t-2 border-dashed border-brand-200/60 dark:border-slate-700/70">
+        <div className="hidden md:block mt-auto p-3.5 border-t-[3px] border-white dark:border-slate-700">
           <div className="flex items-center gap-2.5 mb-3 px-1">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sakura-200 to-brand-200 text-brand-700 dark:from-sakura-500/30 dark:to-brand-500/30 dark:text-brand-100 flex items-center justify-center text-xs font-bold shrink-0">
+            <div className="w-8 h-8 bg-brand-500 text-white border-2 border-white flex items-center justify-center text-sm shrink-0">
               {initial}
             </div>
-            <div className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.email}</div>
+            <div className="truncate text-sm text-slate-600 dark:text-slate-300">{user?.email}</div>
           </div>
-          <button onClick={signOut} className="btn-secondary w-full text-xs min-h-[38px]">
+          <button onClick={signOut} className="btn-secondary w-full text-sm min-h-[40px]">
             Đăng xuất
           </button>
         </div>
+        <div className="zigzag hidden md:block" aria-hidden="true" />
       </aside>
 
-      <main className="relative z-10 flex-1 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full">
+      <main className="relative z-10 flex-1 min-w-0 p-3 sm:p-6 md:p-8 max-w-6xl mx-auto w-full safe-bottom">
         <Outlet />
         {/* Sign-out stays reachable on mobile since the sidebar footer is hidden there */}
-        <div className="md:hidden mt-8 pt-4 border-t-2 border-dashed border-brand-200/60 dark:border-slate-800 text-sm text-slate-400">
+        <div className="md:hidden mt-8 pt-4 border-t-[3px] border-dashed border-brand-300 dark:border-slate-700 text-base text-slate-500">
           <div className="truncate mb-2">{user?.email}</div>
           <button onClick={signOut} className="btn-secondary w-full">
             Đăng xuất

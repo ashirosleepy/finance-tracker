@@ -93,8 +93,8 @@ export default function Savings() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="card grid grid-cols-2 gap-3">
-          <div className="col-span-2">
+        <form onSubmit={handleSubmit} className="card grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
             <label className="label">Tên mục tiêu</label>
             <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
@@ -113,7 +113,7 @@ export default function Savings() {
             <label className="label">Ngày mục tiêu</label>
             <input type="date" className="input" value={form.target_date} onChange={(e) => setForm({ ...form, target_date: e.target.value })} />
           </div>
-          <div className="col-span-2 flex justify-end gap-3">
+          <div className="sm:col-span-2 flex justify-end gap-3">
             <button type="button" className="text-sm text-slate-400 hover:text-slate-600" onClick={handleCancelForm}>Hủy</button>
             <button className="btn-primary">{editingId ? 'Cập nhật' : 'Lưu'}</button>
           </div>

@@ -1,46 +1,51 @@
-// Mascot pixel-art 24x24: bé tóc bạc hai búi, kính đỏ đội trên đầu, nơ đen, mắt hồng, trái tim dưới mắt.
-// Vẽ bằng <rect> (không dùng ảnh ngoài). Kích thước điều khiển qua className.
+// Mascot pixel-art 28x28: nhân vật chibi tóc bạc hai chùm, mắt đỏ hồng, nơ đen
+// (trích từ bộ sprite "Sparxie" mà bạn gửi). Vẽ bằng <rect>, không cần ảnh ngoài.
+// Kích thước điều khiển qua className.
 const PALETTE = {
-  K: '#2a232d', // viền
-  W: '#ffffff', // tóc
-  G: '#d6cddb', // tóc (bóng)
-  S: '#fff0ea', // da
-  P: '#ff8fb0', // má hồng
-  E: '#e0509a', // mắt
-  D: '#5a1238', // đồng tử
-  R: '#e0525e', // kính
-  r: '#ffb8bd', // kính (ánh sáng)
-  B: '#2a232d', // nơ / áo
-  H: '#e63b6f', // trái tim
-  M: '#8a1f3c', // miệng
-  Q: '#f58d95', // đuôi tóc hồng
+  A: '#0b0b0b', // viền đen
+  B: '#fff5f7', // tóc / da sáng
+  C: '#fc8889', // hồng (miệng, má)
+  D: '#3c3939', // xám than (nơ, áo)
+  E: '#c2223f', // đỏ (mắt, nơ)
+  F: '#d4a9b4', // bóng tóc
+  G: '#b97987', // bóng tóc đậm
+  H: '#f7e0e6', // tóc sáng
+  I: '#fdfafb', // trắng
+  J: '#fedad3', // da
+  K: '#501e3d', // mi mắt
+  L: '#280618', // viền đậm
+  Y: '#ffd94a', // sao vàng trên kẹp tóc
 }
 
 const ROWS = [
-  '...KKK............KKK...',
-  '..KWWWK..KKKKKK..KWWWK..',
-  '.KWWWWWKKWWWWWWKKWWWWWK.',
-  'KWWWWWWWWWWWWWWWWWWWWWWK',
-  'KWWWWWWWWWWWWWWWWWWWWWWK',
-  'KWWWWrrRRRRWWrrRRRRWWWWK',
-  '.KWWWrRRRRRWWrRRRRRWWWK.',
-  '..KWWRRRRRRWWRRRRRRWWK..',
-  '.KBBBWWWWWWWWWWWWWWBBBK.',
-  '.KBBBWWWWWWWWWWWWWWBBBK.',
-  '.KBBBWWWWWWWWWWWWWWBBBK.',
-  'KKWWWWWWWWWWWWWWWWWWWWKK',
-  'GGWWSSWBBBWWWWWBBBWSWWGG',
-  'GGWWSSSEEWWWWWWEEWSSWWGG',
-  'GGWWSSSEDESSSSSEDESSWWGG',
-  'GGGWSSSEDESSSSSEDESSWGGG',
-  'GGGWWPPSSSSSSSSSSPPWWGGG',
-  'GGGGWSSSSSSMMSSSSSSWGGGG',
-  'QQQQWWSSSSSSSSSSHSHWQQQQ',
-  'QQQQKWWWSSSSSSSSHHHKQQQQ',
-  'QQQQKKKWWWWSSWWWWHKKQQQQ',
-  'QQQQKBBBBBBBBBBBBBBKQQQQ',
-  'KKKKKBBBBBBWWBBBBBBKKKKK',
-  '....KBBBBBBBBBBBBBBK....',
+  '............................',
+  '.........AA...AA............',
+  '........ADAA.ADDA...........',
+  '........ADYAAADDAAAA........',
+  '........ADDAAABBBFBBAA......',
+  '....AA..AAADFFBFGFBBBA.AA...',
+  '...AHBA.AABBBBBBBFBBBGHBA...',
+  '..AHGHBAABBBIIIBBBBBBBGHBA..',
+  '..ABHGAABBBBIIIIFBIFEBGHHA..',
+  '.ABHGHABBFBBBFBBBFBBFBGEGHBA',
+  '.ABHGHABGHGBFBBHFGHGBEBGHBA.',
+  '.ABHGHABGGJGFHFHGJGGBBEGHBA.',
+  '.AHHGHABKKKKGFFFKKKKBBBGHHA.',
+  '.AHHGBBKKKKKKBBKKKKKKBBGHHA.',
+  '.AHGBBBBKFEEBBBBEEFKBBBBGHA.',
+  '.AHGGFBBGBEEBBBBEEBGBBFGGHA.',
+  '..AHLFBBGJJJBBBBJJJGBBFLHA..',
+  '..AHLFBBGJCBBBBBBCJGBBFLHA..',
+  '..ABLFFBBKCBBCCBBCKBBFFLBA..',
+  '..ABFLFLAAAADDDDAAAALFLFBA..',
+  '.ABBHLLL..AEEBBEEA..LLLHBBA.',
+  '.ABHHA...ADEEDDEEEA...AHHBA.',
+  'AFHFA...ADDDEEEEBEEA...AFHFA',
+  'AFAFA..AIIADDFABDABBA..AFAFA',
+  '.AAFFA.ADDABBFFEFAJJA.AFFAA.',
+  '...AAA..AABBBBBBEBAA..AAA...',
+  '........ADADDAACCADA........',
+  '........AAAJJAAJJAAA........',
 ]
 
 // Gộp các pixel liền nhau cùng màu trên 1 hàng thành 1 <rect> cho nhẹ DOM.
@@ -63,7 +68,7 @@ const RECTS = (() => {
 export default function Mascot({ className = 'w-12 h-12' }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 28 28"
       className={className}
       role="img"
       aria-label="Mascot"

@@ -132,18 +132,18 @@ export default function Reports() {
           <div className="flex items-center gap-1 ml-1">
             <button
               onClick={() => setMonthOffset((o) => o - 1)}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-sm bg-slate-100 text-slate-600"
+              className="w-9 h-9 flex items-center justify-center text-base bg-white border-2 border-brand-300 text-brand-700 hover:bg-brand-50 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-200"
               aria-label="Tháng trước"
             >
               ‹
             </button>
-            <span className="text-sm text-slate-600 min-w-[64px] text-center">
+            <span className="text-sm text-slate-600 dark:text-slate-300 min-w-[64px] text-center">
               {monthOffset === 0 ? 'Tháng này' : `${selectedMonthDate.getMonth() + 1}/${selectedMonthDate.getFullYear()}`}
             </span>
             <button
               onClick={() => setMonthOffset((o) => Math.min(0, o + 1))}
               disabled={monthOffset >= 0}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-sm bg-slate-100 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-9 h-9 flex items-center justify-center text-base bg-white border-2 border-brand-300 text-brand-700 hover:bg-brand-50 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Tháng sau"
             >
               ›

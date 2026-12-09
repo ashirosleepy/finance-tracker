@@ -97,8 +97,8 @@ export default function Accounts() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="card grid grid-cols-2 gap-3">
-          <div className="col-span-2">
+        <form onSubmit={handleSubmit} className="card grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
             <label className="label">Tên tài khoản</label>
             <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
@@ -121,7 +121,7 @@ export default function Accounts() {
             <label className="label">Ghi chú</label>
             <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
-          <div className="col-span-2 flex justify-end gap-3">
+          <div className="sm:col-span-2 flex justify-end gap-3">
             <button type="button" className="text-sm text-slate-400 hover:text-slate-600" onClick={handleCancelForm}>
               Hủy
             </button>

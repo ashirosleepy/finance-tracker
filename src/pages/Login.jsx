@@ -43,7 +43,7 @@ export default function Login() {
       <span aria-hidden="true" className="absolute bottom-[16%] left-[18%] text-2xl text-brand-300 animate-twinkle" style={{ animationDelay: '1.4s' }}>♥</span>
       <form onSubmit={handleSubmit} className="card relative z-10 w-full max-w-sm space-y-5 p-6 sm:p-8 mt-10">
         <div className="text-center space-y-2">
-          <div className="-mt-16 mx-auto w-24 h-24 rounded-full bg-white dark:bg-slate-800 ring-4 ring-sakura-200 dark:ring-brand-500/40 shadow-glow flex items-center justify-center animate-float">
+          <div className="-mt-16 mx-auto w-24 h-24 bg-brand-300 border-[3px] border-white outline outline-[3px] outline-brand-500 shadow-glow flex items-center justify-center animate-float">
             <Mascot className="w-20 h-20" />
           </div>
           <h1 className="page-title text-2xl pt-1">Quản lý tài chính cá nhân</h1>

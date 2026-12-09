@@ -38,8 +38,8 @@ export default function CreditCards() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="card grid grid-cols-2 gap-3">
-          <div className="col-span-2">
+        <form onSubmit={handleSubmit} className="card grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
             <label className="label">Tên thẻ</label>
             <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
@@ -59,7 +59,7 @@ export default function CreditCards() {
             <label className="label">Ghi chú</label>
             <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
-          <div className="col-span-2 flex justify-end"><button className="btn-primary">Lưu</button></div>
+          <div className="sm:col-span-2 flex justify-end"><button className="btn-primary">Lưu</button></div>
         </form>
       )}
 

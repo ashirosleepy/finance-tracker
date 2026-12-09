@@ -270,3 +270,76 @@ input[type='time']::-webkit-date-and-time-value {
   .dark ::-webkit-scrollbar-track { background: #343034; border-left-color: #433d40; }
   .dark ::-webkit-scrollbar-thumb { background: #9e2634; border-color: #343034; }
 }
+
+/* ---------- Mobile / điện thoại ---------- */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden; /* không bao giờ cuộn ngang cả trang */
+}
+img, svg, canvas, video {
+  max-width: 100%;
+}
+.recharts-wrapper {
+  max-width: 100%;
+}
+/* Ô lưới / flex con được phép co lại, số tiền dài tự xuống dòng thay vì tràn */
+.card, main > * {
+  min-width: 0;
+}
+.card {
+  overflow-wrap: anywhere;
+}
+/* Bảng nằm trong thẻ: tự cuộn ngang bên trong thẻ thay vì làm vỡ layout */
+.card:has(> table),
+.card > .overflow-x-auto {
+  overflow-x: auto;
+}
+.card table {
+  max-width: 100%;
+}
+
+/* Chừa chỗ tai thỏ / thanh điều hướng của điện thoại */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(30px + env(safe-area-inset-top, 0px));
+}
+.safe-bottom {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.nav-snap {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.nav-snap > * {
+  scroll-snap-align: start;
+}
+
+/* Ô nội dung to quá/bóng dày quá trên màn hình nhỏ */
+@media (max-width: 640px) {
+  .card {
+    padding: 0.75rem;
+    box-shadow: inset 0 0 0 2px #ffffff, 3px 3px 0 rgba(158, 38, 52, 0.4);
+  }
+  .dark .card {
+    box-shadow: inset 0 0 0 2px #433d40, 3px 3px 0 rgba(0, 0, 0, 0.5);
+  }
+  .page-title {
+    font-size: 1.6rem;
+    padding: 0.05rem 0.6rem 0.15rem;
+    max-width: 100%;
+  }
+  .stat-tile {
+    padding-right: 0.5rem;
+  }
+  .btn {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Chống iOS Safari tự zoom khi chạm vào ô nhập (cần >= 16px) */
+@media (max-width: 768px) {
+  input, select, textarea {
+    font-size: 18px !important;
+  }
+}
