@@ -76,7 +76,7 @@ export default function Savings() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Tiết kiệm</h1>
+        <h1 className="page-title">Tiết kiệm</h1>
         <div className="flex items-center gap-3">
           <button
             type="button"

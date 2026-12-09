@@ -71,7 +71,7 @@ export default function CreditCards() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Thẻ tín dụng</h1>
+        <h1 className="page-title">Thẻ tín dụng</h1>
         <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm thẻ'}</button>
       </div>
 

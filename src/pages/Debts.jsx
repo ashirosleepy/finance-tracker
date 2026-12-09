@@ -296,7 +296,7 @@ export default function Debts() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Nợ</h1>
+        <h1 className="page-title">Nợ</h1>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
           {showForm ? 'Đóng' : '+ Thêm khoản nợ'}
         </button>

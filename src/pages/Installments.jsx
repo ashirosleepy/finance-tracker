@@ -54,7 +54,7 @@ export default function Installments() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Trả góp</h1>
+      <h1 className="page-title">Trả góp</h1>
       <p className="text-sm text-slate-400">
         Tạo khoản trả góp mới ở trang "Giao dịch": chọn loại "Mua trả sau" rồi bật "Trả góp theo tháng".
         Mỗi kỳ trả góp nằm trong hóa đơn tháng tương ứng và được thanh toán cùng hóa đơn đó.

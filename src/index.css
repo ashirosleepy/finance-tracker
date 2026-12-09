@@ -344,3 +344,16 @@ img, svg, canvas, video {
     font-size: 18px !important;
   }
 }
+
+/* Khung thả xuống của chuông thông báo — không dùng .card vì .card ép position: relative */
+.notif-panel {
+  color: #1e293b;
+  background-color: #ffe3e5;
+  border: 3px solid #e0525e;
+  box-shadow: inset 0 0 0 3px #ffffff, 4px 4px 0 rgba(158, 38, 52, 0.4);
+}
+.dark .notif-panel {
+  color: #f1f5f9;
+  background-color: #343034;
+  box-shadow: inset 0 0 0 3px #433d40, 4px 4px 0 rgba(0, 0, 0, 0.5);
+}

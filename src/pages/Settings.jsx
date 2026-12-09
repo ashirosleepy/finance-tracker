@@ -397,7 +397,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-8 max-w-2xl">
-      <h1 className="text-xl font-semibold">Cài đặt</h1>
+      <h1 className="page-title">Cài đặt</h1>
 
       <div className="card space-y-4">
         <h2 className="font-medium">Quản lý danh mục</h2>

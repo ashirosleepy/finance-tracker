@@ -45,7 +45,7 @@ export default function BuyNowPayLater() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Trả sau</h1>
+        <h1 className="page-title">Trả sau</h1>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Đóng' : '+ Thêm hạn mức'}</button>
       </div>
 

@@ -78,7 +78,7 @@ export default function Layout() {
             </i>
           </span>
         </div>
-        <div className="px-3 py-2 md:px-4 md:py-3 flex items-center justify-between gap-2">
+        <div className="px-3 py-2 md:px-4 md:py-3 flex items-center justify-between gap-2 md:flex-wrap md:gap-y-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-11 h-11 md:w-12 md:h-12 shrink-0 bg-brand-300 border-[3px] border-white outline outline-[3px] outline-brand-500 flex items-center justify-center animate-float">
               <Mascot className="w-9 h-9 md:w-10 md:h-10" />
@@ -96,7 +96,7 @@ export default function Layout() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 md:w-full">
             <NotificationBell />
             <ThemeToggle />
           </div>

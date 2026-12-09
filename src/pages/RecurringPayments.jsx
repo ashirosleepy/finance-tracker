@@ -102,7 +102,7 @@ export default function RecurringPayments() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Khoản phải trả định kỳ</h1>
+        <h1 className="page-title">Khoản phải trả định kỳ</h1>
         <button className="btn-primary" onClick={() => (showForm ? closeForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}>{showForm ? 'Đóng' : '+ Thêm khoản'}</button>
       </div>
 
@@ -195,6 +195,13 @@ export default function RecurringPayments() {
             </tr>
           </thead>
           <tbody>
+            {sorted.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-sm text-slate-400">
+                  Chưa có khoản phải trả nào. Bấm “+ Thêm khoản” để thêm tiền phòng, internet, gói đăng ký…
+                </td>
+              </tr>
+            )}
             {sorted.map((r) => {
               const days = daysUntil(r.next_due_date, today)
               const urgency = r.status === 'active' ? dueUrgency(days, 3) : 'upcoming'

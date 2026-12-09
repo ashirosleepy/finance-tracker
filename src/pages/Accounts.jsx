@@ -87,7 +87,7 @@ export default function Accounts() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Tài khoản</h1>
+        <h1 className="page-title">Tài khoản</h1>
         <button
           className="btn-primary"
           onClick={() => (showForm ? handleCancelForm() : (setForm(emptyForm), setEditingId(null), setShowForm(true)))}

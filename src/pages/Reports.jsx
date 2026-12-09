@@ -128,7 +128,7 @@ export default function Reports() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-xl font-semibold">Báo cáo</h1>
+      <h1 className="page-title">Báo cáo</h1>
 
       <div className="flex flex-wrap items-center gap-2">
         {[['day', 'Hôm nay'], ['week', '7 ngày'], ['month', 'Tháng này'], ['year', 'Năm nay']].map(([v, l]) => (
@@ -373,7 +373,7 @@ export default function Reports() {
           Dựa trên số dư hiện tại, khoản phải trả định kỳ và nợ đến hạn — không giả định thu nhập cố định.
           Tiền người khác nợ bạn không được tính vào cho tới khi thực sự nhận được.
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="card">
             <div className="text-sm text-slate-500">Hiện tại</div>
             <div className="text-xl font-semibold mt-1">{formatVND(assets.liquidTotal)}</div>
@@ -383,9 +383,9 @@ export default function Reports() {
               <div className="text-sm text-slate-500">Sau {f.months} tháng</div>
               <div className="text-xl font-semibold mt-1">{formatVND(f.projected)}</div>
               <div className="text-xs text-slate-400 mt-2 space-y-0.5">
-                <div>Khoản phải trả định kỳ: -{formatVND(f.recurringOut)}</div>
-                <div>Nợ đến hạn: -{formatVND(f.debtOut)}</div>
-                <div>Trả góp / trả sau: -{formatVND(f.installmentOut)}</div>
+                <div>Khoản phải trả định kỳ: {f.recurringOut > 0 ? '-' : ''}{formatVND(f.recurringOut)}</div>
+                <div>Nợ đến hạn: {f.debtOut > 0 ? '-' : ''}{formatVND(f.debtOut)}</div>
+                <div>Trả góp / trả sau: {f.installmentOut > 0 ? '-' : ''}{formatVND(f.installmentOut)}</div>
               </div>
             </div>
           ))}
