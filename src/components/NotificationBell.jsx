@@ -107,7 +107,8 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="notif-panel absolute right-0 top-12 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] md:left-0 md:right-auto">
+        {/* Điện thoại: ghim theo màn hình (cách 2 mép 12px). Laptop: thả xuống ngay dưới chuông, tràn sang phần nội dung. */}
+        <div className="notif-panel fixed inset-x-3 top-24 z-50 md:absolute md:inset-x-auto md:left-0 md:top-12 md:w-[22rem]">
           <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-700">
             <span className="font-semibold text-sm">Thông báo</span>
             {unread.length > 0 && (
