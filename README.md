@@ -184,3 +184,32 @@ Cách nhanh nhất để tự kiểm chứng RLS hoạt động đúng:
 | Cho người khác vay / đi vay | type = `debt_lend` / `debt_borrow`, không tính thu/chi |
 | Thu nợ / trả nợ | type = `debt_collect` / `debt_repay`, không tính thu/chi |
 | Dự báo tài chính | không cộng "người khác nợ tôi" cho tới khi thực sự có giao dịch `debt_collect` |
+
+## 9. Quét ảnh hóa đơn để tự tạo giao dịch (miễn phí)
+
+Nút **📷 Quét ảnh** ở trang Giao dịch: chụp hoặc chọn ảnh hóa đơn, ảnh chụp màn hình chuyển
+khoản (app ngân hàng, MoMo...). Ảnh được thu nhỏ trên máy, gửi tới Edge Function
+`supabase/functions/scan-receipt`, hàm này gọi Gemini (gói miễn phí) để đọc số tiền, ngày giờ,
+nội dung và gợi ý danh mục / tài khoản. Form hiện ra đã điền sẵn, **chỉ lưu khi bạn bấm lưu**.
+Ảnh không được lưu ở đâu.
+
+Lưu ý: ở gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm. Muốn kín hơn
+thì cắt bớt số tài khoản trước khi quét. Hết lượt miễn phí thì app báo lỗi, bạn nhập tay như cũ.
+
+Cài đặt một lần:
+
+1. **Lấy API key Gemini:** vào <https://aistudio.google.com/apikey>, đăng nhập Google,
+   bấm **Create API key**. Không cần thẻ.
+2. **Lưu key vào Supabase:** Supabase Dashboard → **Edge Functions** → **Secrets** → thêm
+   `GEMINI_API_KEY` = key vừa tạo.
+   - Thêm `ALLOWED_USER_IDS` = user id của bạn (Authentication → Users → copy UID). Bắt buộc:
+     thiếu secret này hàm sẽ từ chối mọi yêu cầu, để người lạ không xài ké hạn mức Gemini.
+   - Tùy chọn `GEMINI_MODELS` (mặc định `gemini-3.5-flash-lite,gemini-3.8-flash`): danh sách model
+     thử lần lượt, model sau là dự phòng khi model trước hết lượt.
+3. **Triển khai hàm**, chọn một trong hai cách:
+   - Trên web: Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**, đặt tên
+     đúng `scan-receipt`, dán toàn bộ nội dung `supabase/functions/scan-receipt/index.ts`, bấm Deploy.
+   - Bằng lệnh: `npx supabase login` rồi
+     `npx supabase functions deploy scan-receipt --project-ref <project-ref>`.
+   Giữ nguyên tùy chọn **Verify JWT** (bật).
+4. Mở app, vào Giao dịch → **📷 Quét ảnh** để thử.

@@ -833,3 +833,25 @@ export async function getPeriodTotals({ weekStart, monthStart, yearStart, now = 
   for (const row of data || []) out[row.period] = { income: Number(row.income) || 0, expense: Number(row.expense) || 0 }
   return out
 }
+
+// ---------------------------------------------------------------------------
+// Quét ảnh hóa đơn -> gọi Edge Function `scan-receipt` (giữ API key Gemini phía server).
+// Chỉ đọc ảnh, không ghi gì vào database; người dùng xem lại rồi mới lưu qua createTransaction.
+// ---------------------------------------------------------------------------
+export async function scanReceipt({ image, mimeType, accounts = [], categories = [], today }) {
+  const { data, error } = await supabase.functions.invoke('scan-receipt', {
+    body: {
+      image, mimeType, today,
+      accounts: accounts.filter((a) => a.is_active !== false).map((a) => ({ id: a.id, name: a.name, type: a.type })),
+      categories: categories.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
+    },
+  })
+  if (error) {
+    // Lấy câu báo lỗi tiếng Việt mà hàm trả về (vd: hết lượt miễn phí) thay vì "non-2xx status code".
+    let message = null
+    try { message = (await error.context?.json?.())?.error } catch { /* body không phải JSON */ }
+    if (!message && error.name === 'FunctionsFetchError') message = 'Không kết nối được tới hàm quét ảnh (đã triển khai scan-receipt chưa?)'
+    throw new Error(message || error.message || 'Quét ảnh thất bại')
+  }
+  return data
+}
