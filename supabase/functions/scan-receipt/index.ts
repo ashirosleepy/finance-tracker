@@ -105,6 +105,8 @@ async function callGemini(model: string, prompt: string, image: string, mimeType
         temperature: 0,
         responseMimeType: 'application/json',
         responseJsonSchema: RESPONSE_SCHEMA,
+        // Đọc hóa đơn không cần "suy nghĩ" lâu: mức low trả kết quả nhanh hơn mà vẫn đúng.
+        thinkingConfig: { thinkingLevel: 'low' },
       },
     }),
   })
@@ -128,14 +130,19 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Chỉ hỗ trợ POST' }, 405)
   if (!GEMINI_API_KEY) return json({ error: 'Chưa cài GEMINI_API_KEY trong Secrets của Supabase' }, 500)
 
-  const userId = await getUserId(req.headers.get('Authorization') ?? '')
+  const t0 = Date.now()
+  // Kiểm tra đăng nhập và đọc ảnh gửi lên cùng lúc cho đỡ chờ (Gemini chỉ được gọi sau khi qua kiểm tra).
+  const [userId, body] = await Promise.all([
+    getUserId(req.headers.get('Authorization') ?? ''),
+    req.json().catch(() => null) as Promise<Record<string, unknown> | null>,
+  ])
+  const tAuth = Date.now() - t0
   if (!userId) return json({ error: 'Cần đăng nhập' }, 401)
   // Bắt buộc có danh sách cho phép: nếu không, ai tự đăng ký được tài khoản cũng xài ké hạn mức Gemini.
   if (!ALLOWED_USER_IDS.length) return json({ error: 'Chưa cài ALLOWED_USER_IDS trong Secrets của Supabase' }, 500)
   if (!ALLOWED_USER_IDS.includes(userId)) return json({ error: 'Tài khoản này không được dùng tính năng quét ảnh' }, 403)
 
-  let body: Record<string, unknown>
-  try { body = await req.json() } catch { return json({ error: 'Dữ liệu gửi lên không hợp lệ' }, 400) }
+  if (!body) return json({ error: 'Dữ liệu gửi lên không hợp lệ' }, 400)
 
   const image = typeof body.image === 'string' ? body.image : ''
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType : 'image/jpeg'
@@ -152,7 +159,9 @@ Deno.serve(async (req) => {
 
   let last: { status: number; detail: string } | null = null
   for (const model of MODELS) {
+    const t1 = Date.now()
     const r = await callGemini(model, prompt, image, mimeType)
+    console.log(`[scan-receipt] auth+body ${tAuth}ms, ${model} ${Date.now() - t1}ms -> ${r.ok ? 'ok' : r.status}`)
     if (r.ok) return json({ result: r.result, model })
     last = { status: r.status, detail: r.detail }
     console.error(`[scan-receipt] ${model} -> ${r.status}: ${r.detail}`)
