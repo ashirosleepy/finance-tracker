@@ -3,7 +3,7 @@
 //
 // - API key Gemini nằm ở Secrets của Supabase (GEMINI_API_KEY), không bao giờ xuống trình duyệt.
 // - Chỉ người dùng đã đăng nhập mới gọi được (kiểm tra JWT với Supabase Auth, anon key không đủ).
-// - Đặt thêm secret ALLOWED_USER_IDS (danh sách user id, phân cách dấu phẩy) để chỉ bạn dùng được.
+// - Bắt buộc secret ALLOWED_USER_IDS (danh sách user id, phân cách dấu phẩy): chỉ những người này dùng được.
 // - Ảnh chỉ đi qua bộ nhớ của hàm, không lưu vào đâu.
 //
 // Triển khai: xem mục "Quét ảnh hóa đơn" trong README.md.
@@ -130,7 +130,9 @@ Deno.serve(async (req) => {
 
   const userId = await getUserId(req.headers.get('Authorization') ?? '')
   if (!userId) return json({ error: 'Cần đăng nhập' }, 401)
-  if (ALLOWED_USER_IDS.length && !ALLOWED_USER_IDS.includes(userId)) return json({ error: 'Tài khoản này không được dùng tính năng quét ảnh' }, 403)
+  // Bắt buộc có danh sách cho phép: nếu không, ai tự đăng ký được tài khoản cũng xài ké hạn mức Gemini.
+  if (!ALLOWED_USER_IDS.length) return json({ error: 'Chưa cài ALLOWED_USER_IDS trong Secrets của Supabase' }, 500)
+  if (!ALLOWED_USER_IDS.includes(userId)) return json({ error: 'Tài khoản này không được dùng tính năng quét ảnh' }, 403)
 
   let body: Record<string, unknown>
   try { body = await req.json() } catch { return json({ error: 'Dữ liệu gửi lên không hợp lệ' }, 400) }

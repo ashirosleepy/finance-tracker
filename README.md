@@ -202,8 +202,8 @@ Cài đặt một lần:
    bấm **Create API key**. Không cần thẻ.
 2. **Lưu key vào Supabase:** Supabase Dashboard → **Edge Functions** → **Secrets** → thêm
    `GEMINI_API_KEY` = key vừa tạo.
-   - Nên thêm `ALLOWED_USER_IDS` = user id của bạn (Authentication → Users → copy UID) để chỉ
-     tài khoản của bạn dùng được hàm này.
+   - Thêm `ALLOWED_USER_IDS` = user id của bạn (Authentication → Users → copy UID). Bắt buộc:
+     thiếu secret này hàm sẽ từ chối mọi yêu cầu, để người lạ không xài ké hạn mức Gemini.
    - Tùy chọn `GEMINI_MODELS` (mặc định `gemini-3.5-flash-lite,gemini-3.8-flash`): danh sách model
      thử lần lượt, model sau là dự phòng khi model trước hết lượt.
 3. **Triển khai hàm**, chọn một trong hai cách:
