@@ -6,8 +6,10 @@ import {
   getTransactions, createTransaction, updateTransaction, deleteTransaction,
   getBnplBalances, createInstallmentPlan,
   getTransactionTemplates, createTransactionTemplate, deleteTransactionTemplate,
+  scanReceipt,
 } from '../lib/queries'
-import { templateFromPayload } from '../lib/calculations'
+import { templateFromPayload, localISO } from '../lib/calculations'
+import { prepareImage, scanResultToPrefill } from '../lib/receiptScan'
 import QuickTemplates from '../components/QuickTemplates'
 import LoadError from '../components/LoadError'
 import { useToast, errorMessage } from '../components/Toast'
@@ -34,6 +36,8 @@ export default function Transactions() {
   const [templates, setTemplates] = useState([])
   const [templatesUnavailable, setTemplatesUnavailable] = useState(false)
   const [prefill, setPrefill] = useState(null) // mẫu đang điền sẵn vào form
+  const [scanning, setScanning] = useState(false)
+  const scanInput = useRef(null)
   const toast = useToast()
   const [loadError, setLoadError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -119,6 +123,33 @@ export default function Transactions() {
       })
     } catch (err) {
       toast.error('Không thể thêm giao dịch từ mẫu: ' + errorMessage(err))
+    }
+  }
+
+  // Quét ảnh hóa đơn / chuyển khoản -> mở form điền sẵn để người dùng xem lại rồi mới lưu.
+  async function handleScanFile(e) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // chọn lại cùng ảnh vẫn kích hoạt onChange
+    if (!file) return
+    setScanning(true)
+    try {
+      const { base64, mimeType } = await prepareImage(file)
+      const { result } = await scanReceipt({
+        image: base64, mimeType, accounts, categories, today: localISO(new Date()),
+      })
+      const filled = scanResultToPrefill(result, { accounts, categories })
+      if (!filled) {
+        toast.error('Ảnh này không giống hóa đơn hay giao dịch, thử ảnh khác hoặc nhập tay nhé')
+        return
+      }
+      setEditingTransaction(null)
+      setPrefill(filled)
+      setShowForm(true)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      toast.error('Quét ảnh không được: ' + errorMessage(err))
+    } finally {
+      setScanning(false)
     }
   }
 
@@ -257,6 +288,17 @@ export default function Transactions() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="page-title">Giao dịch ✧</h1>
+        <div className="flex items-center gap-2">
+        <input ref={scanInput} type="file" accept="image/*" className="hidden" onChange={handleScanFile} />
+        <button
+          type="button"
+          className="btn-secondary px-3 py-2 text-sm sm:px-4 sm:text-base"
+          disabled={scanning}
+          title="Chụp hoặc chọn ảnh hóa đơn / chuyển khoản để tự điền giao dịch"
+          onClick={() => scanInput.current?.click()}
+        >
+          {scanning ? 'Đang đọc ảnh...' : '📷 Quét ảnh'}
+        </button>
         <button
           className="btn-primary px-3 py-2 text-sm sm:px-4 sm:text-base"
           onClick={() => {
@@ -266,6 +308,7 @@ export default function Transactions() {
         >
           {showForm ? 'Đóng' : '+ Thêm giao dịch'}
         </button>
+        </div>
       </div>
 
       {showForm && (

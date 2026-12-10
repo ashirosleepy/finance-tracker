@@ -111,6 +111,8 @@ function toFormState(tx) {
 function fromTemplate(tpl) {
   return {
     ...getEmptyForm(),
+    // Mẫu thì dùng giờ hiện tại; ảnh quét được có thể mang ngày giờ in trên hóa đơn.
+    ...(tpl.occurred_at ? { occurred_at: tpl.occurred_at } : {}),
     type: tpl.type,
     amount: tpl.amount != null ? String(Math.trunc(tpl.amount)) : '',
     from_account_id: tpl.from_account_id || '',
@@ -213,6 +215,11 @@ export default function TransactionForm({ accounts, categories, creditCards, deb
       {isEditing && (
         <div className="text-sm font-medium text-brand-700 bg-brand-50 rounded-lg px-3 py-2">
           Đang sửa giao dịch
+        </div>
+      )}
+      {!isEditing && prefill?.source === 'scan' && (
+        <div className="text-sm font-medium text-brand-700 bg-brand-50 dark:text-brand-200 dark:bg-slate-800 rounded-lg px-3 py-2">
+          📷 Đã điền từ ảnh{prefill.confidence === 'low' ? ' (AI không chắc lắm)' : ''}. Kiểm tra số tiền, ngày, tài khoản và danh mục rồi bấm lưu nhé.
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
