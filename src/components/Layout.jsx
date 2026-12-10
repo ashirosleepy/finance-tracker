@@ -6,6 +6,7 @@ import ThemeToggle from './ThemeToggle'
 import NotificationBell from './NotificationBell'
 import Mascot from './Mascot'
 import Petals from './Petals'
+import IosInstallBanner from './IosInstallBanner'
 
 function NavIcon({ name }) {
   const cls = 'w-[18px] h-[18px] shrink-0'
@@ -139,6 +140,7 @@ export default function Layout() {
       </aside>
 
       <main className="relative z-10 flex-1 min-w-0 p-3 sm:p-6 md:p-8 max-w-6xl mx-auto w-full safe-bottom">
+        <IosInstallBanner />
         {/* Lỗi ở một trang chỉ thay nội dung trang đó; menu vẫn dùng được, chuyển trang là hết lỗi. */}
         <ErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={<div className="flex items-center justify-center py-16 text-sm font-bold text-brand-400 animate-pulse">Đang tải... ✧</div>}>

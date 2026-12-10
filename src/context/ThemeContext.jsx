@@ -17,6 +17,8 @@ export function ThemeProvider({ children }) {
     const root = document.documentElement
     if (theme === 'dark') root.classList.add('dark')
     else root.classList.remove('dark')
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#9e2634' : '#e0525e')
     localStorage.setItem('theme', theme)
   }, [theme])
 

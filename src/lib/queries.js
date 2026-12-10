@@ -37,8 +37,15 @@ function mutation(fn) {
   }
 }
 
-// Đổi tài khoản / đăng xuất -> bỏ hết dữ liệu cũ.
-supabase.auth.onAuthStateChange(() => invalidateCache())
+// Đổi tài khoản / đăng xuất -> bỏ hết dữ liệu cũ. Chỉ xóa khi người dùng THỰC SỰ đổi:
+// Supabase còn phát INITIAL_SESSION lúc mở trang và TOKEN_REFRESHED định kỳ, nếu xóa cache
+// ở những lúc đó thì các trang sẽ tải trùng dữ liệu.
+let cacheUserId
+supabase.auth.onAuthStateChange((_event, session) => {
+  const uid = session?.user?.id ?? null
+  if (cacheUserId !== undefined && uid !== cacheUserId) invalidateCache()
+  cacheUserId = uid
+})
 
 
 // ---------------------------------------------------------------------------
