@@ -67,6 +67,8 @@ describe('scanResultToPrefill', () => {
 describe('sanitizeLocalDateTime', () => {
   it('nhận đúng định dạng, loại ngày không tồn tại / tương lai / quá cũ', () => {
     assert.equal(sanitizeLocalDateTime('2026-12-10T09:30', NOW), '2026-12-10T09:30')
+    assert.equal(sanitizeLocalDateTime('2026-12-09T08:42:00', NOW), '2026-12-09T08:42')
+    assert.equal(sanitizeLocalDateTime('2026-12-09 08:42', NOW), '2026-12-09T08:42')
     assert.equal(sanitizeLocalDateTime('2026-02-30T09:30', NOW), null)
     assert.equal(sanitizeLocalDateTime('2026-12-25T09:30', NOW), null)
     assert.equal(sanitizeLocalDateTime('2020-01-01T09:30', NOW), null)

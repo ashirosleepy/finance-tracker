@@ -1,20 +1,21 @@
 // Quét ảnh hóa đơn: chuẩn bị ảnh trong trình duyệt + đổi kết quả AI thành dữ liệu điền sẵn cho form.
 // Phần đổi kết quả (scanResultToPrefill) là hàm thuần, có test trong tests/receiptScan.test.mjs.
 
-const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/
 
-// Chỉ nhận "YYYY-MM-DDTHH:mm" hợp lệ, không ở tương lai quá 1 ngày và không cũ hơn ~2 năm.
+// Nhận "YYYY-MM-DDTHH:mm" (có thể kèm giây, bị bỏ đi) hợp lệ, không ở tương lai quá 1 ngày và không cũ hơn ~2 năm.
 // Sai thì trả null để form dùng giờ hiện tại.
 export function sanitizeLocalDateTime(value, now = new Date()) {
   if (typeof value !== 'string') return null
   const m = LOCAL_DT_RE.exec(value.trim())
   if (!m) return null
   const [, y, mo, d, h, mi] = m.map(Number)
+  const [, ys, mos, ds, hs, mis] = m
   const date = new Date(y, mo - 1, d, h, mi)
   if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d || h > 23 || mi > 59) return null
   const diff = date.getTime() - now.getTime()
   if (diff > 86_400_000 || diff < -730 * 86_400_000) return null
-  return value.trim()
+  return `${ys}-${mos}-${ds}T${hs}:${mis}`
 }
 
 // Kết quả từ hàm scan-receipt -> object `prefill` mà TransactionForm hiểu (giống một mẫu giao dịch).

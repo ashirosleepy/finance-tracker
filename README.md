@@ -204,7 +204,7 @@ Cài đặt một lần:
    `GEMINI_API_KEY` = key vừa tạo.
    - Nên thêm `ALLOWED_USER_IDS` = user id của bạn (Authentication → Users → copy UID) để chỉ
      tài khoản của bạn dùng được hàm này.
-   - Tùy chọn `GEMINI_MODELS` (mặc định `gemini-3.8-flash,gemini-3.5-flash-lite`): danh sách model
+   - Tùy chọn `GEMINI_MODELS` (mặc định `gemini-3.5-flash-lite,gemini-3.8-flash`): danh sách model
      thử lần lượt, model sau là dự phòng khi model trước hết lượt.
 3. **Triển khai hàm**, chọn một trong hai cách:
    - Trên web: Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**, đặt tên

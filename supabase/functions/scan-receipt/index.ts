@@ -11,8 +11,9 @@
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
-// Thử lần lượt: model đầu chính xác hơn, model sau dự phòng khi model đầu hết lượt / quá tải.
-const MODELS = (Deno.env.get('GEMINI_MODELS') ?? 'gemini-3.8-flash,gemini-3.5-flash-lite')
+// Thử lần lượt: model sau là dự phòng khi model trước hết lượt / quá tải (503).
+// Flash-Lite đứng đầu vì nhanh, đọc hóa đơn tốt và gói miễn phí ít bị quá tải hơn.
+const MODELS = (Deno.env.get('GEMINI_MODELS') ?? 'gemini-3.5-flash-lite,gemini-3.8-flash')
   .split(',').map((m) => m.trim()).filter(Boolean)
 const ALLOWED_USER_IDS = (Deno.env.get('ALLOWED_USER_IDS') ?? '')
   .split(',').map((s) => s.trim()).filter(Boolean)
