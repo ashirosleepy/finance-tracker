@@ -3,7 +3,7 @@
   "short_name": "Tài chính",
   "description": "Sổ thu chi cá nhân",
   "lang": "vi",
-  "start_url": "./transactions",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
